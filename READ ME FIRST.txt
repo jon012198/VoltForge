@@ -20,6 +20,7 @@ when you choose Unlock. It asks first, and needs the internet. You can also get 
 HANDY
 Easy and Advanced    At the top right of eleven pages. Easy shows what you need most, Advanced shows everything.
                      Customize switches all pages at once.
+Tabs                 At the top of long pages. Ctrl+Page Down and Ctrl+Page Up go through them.
 Find                 The box above every page finds pages, buttons, settings and readings. Ctrl+F jumps to it.
 Customize            Hide the pages, parts, readings and alerts you do not use, or pick the simple view. Nothing is lost.
 Colors               The button at the bottom left changes the colors. A- and A+ change the text size.
