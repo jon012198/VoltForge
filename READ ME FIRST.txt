@@ -1,0 +1,64 @@
+VOLTFORGE  (was BIOS Companion, then RigPilot)
+
+START
+1. Unpack the whole ZIP into a folder. Keep VoltForge.exe and ZenStates-Core.dll together.
+2. Open VoltForge.exe. Windows may warn that it does not know the app, because it is home-made and not signed.
+   Only go on if you got it straight from someone you trust.
+3. It needs 64-bit Windows 10 or 11. Nothing is installed.
+
+WHAT WORKS WHERE
+CPU undervolt        Ryzen 5000 on AM4, Ryzen 7000 and 9000 on AM5 (desktop chips).
+                     Ryzen 1000 to 4000 do not have this feature.
+GPU tuning           NVIDIA cards. Not AMD or Intel cards yet.
+CPU temperatures     Ryzen. Not Intel yet.
+BIOS update help     Gigabyte, ASUS, MSI and ASRock boards.
+Driver updates, CPU modes and boot order work on any PC.
+
+CPU temperatures and the CPU undervolt also need the free PawnIO driver. If it is missing, the app offers to get it
+when you choose Unlock. It asks first, and needs the internet. You can also get it from https://pawnio.eu
+
+HANDY
+Easy and Advanced    At the top right of eleven pages. Easy shows what you need most, Advanced shows everything.
+                     Customize switches all pages at once.
+Find                 The box above every page finds pages, buttons, settings and readings. Ctrl+F jumps to it.
+Customize            Hide the pages, parts, readings and alerts you do not use, or pick the simple view. Nothing is lost.
+Colors               The button at the bottom left changes the colors. A- and A+ change the text size.
+Overview             Ignore hides an item under Worth fixing until it changes. Hide list folds the list away.
+Heat alerts          Keep the app open, minimized is fine, and it warns you. The limits are on the Settings page.
+Game sessions        Records temperatures and power of every game by itself, and compares two. Save one for Excel.
+                     NVIDIA cards only for now.
+Fans                 Easy: Quiet, Normal, Cool or Full speed, and Set up for me. Advanced: curves, reaction times, a boost
+                     for one fan, and another mode while a game runs. Close FanControl first: only one program can run
+                     the fans. When the app closes, the BIOS takes over again.
+                     Mark your pump there and the app warns you if it stops, whoever runs the fans.
+Stress test          Works the CPU, memory, graphics card or graphics memory hard and checks every answer. Save your work
+                     first. It stops when something gets too hot, if the app can read that temperature: Unlock for the
+                     CPU. AMD and Intel graphics cards show no temperature here, so watch those yourself.
+Problem log          Crashes and errors with the temperatures and card fans just before. Works while the app is open.
+                     Crash detective compares your crashes and shows what they share.
+Before and after     Measures a game, then again after you change one thing, and says what it did.
+Overlay and phone    FPS and temperatures in a corner of your game (borderless mode; FPS needs Unlock), or on your phone over
+                     your own Wi-Fi. Both are off until you turn them on.
+Auto tune            On the CPU undervolt page. Finds a level for each core by itself. The PC may restart while it looks.
+Game settings        NVIDIA driver settings per game: what each does, when to change it, what it costs. NVIDIA cards only.
+                     Every change can be undone. Leave the DLSS ones alone unless a game is stable.
+Startup apps         Turns programs that start with Windows off and on. Nothing is removed.
+Storage              Drive health, what takes up space, and a cleanup that asks before it deletes. Advanced shows every
+                     health value (SMART) with its ID and an explanation. SATA drives need Unlock for their health details.
+Drivers              Broken devices, old drivers, and a safety copy of all your drivers for when you reinstall Windows.
+Settings             Can keep the app running by the clock, start it with Windows, and back up your settings and notes.
+Version              Settings, About shows the version, what changed, and gets new ones from GitHub. It asks before a download.
+Keys                 Ctrl+1 to Ctrl+0 open the pages, F5 checks again, Ctrl+C copies the selected row.
+
+BEFORE YOU TUNE
+The app was made on a Ryzen 7 9800X3D with an RTX 5080. AM4 support has not been tried on a real AM4 PC yet.
+On the CPU undervolt page, start with Read my CPU: it changes nothing. If it shows a value for your CPU, go on with -5 or -10.
+Save your work first. Restart (not Shut down) clears every CPU undervolt and GPU setting made here.
+On AM4, read the notes beside a BIOS before updating: some boards need an older update first.
+
+LICENSE AND SOURCE CODE
+VoltForge is free software under the GNU GPL, version 3 or later. It comes without any warranty: you use it at your own risk.
+The source folder has all of it, build.ps1 rebuilds the app with the compiler that comes with Windows, and it is also at
+https://github.com/jon012198/VoltForge
+The licenses folder names the work of others in it, with links to their source code. ZenStates-Core.dll is by irusanov.
+VoltForge is not made or approved by AMD, NVIDIA, Microsoft or any other company named in it.
