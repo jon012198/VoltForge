@@ -24,7 +24,7 @@ A friendly all-in-one app for tuning and watching a Windows gaming PC, in plain 
 | BIOS update help | Gigabyte, ASUS, MSI and ASRock boards |
 | The rest | Any PC with 64-bit Windows 10 or 11 |
 
-It was made on one PC: a Ryzen 7 9800X3D with an RTX 5080. AM4 has not been tried on a real PC yet.
+It was made on a Ryzen 7 9800X3D with an RTX 5080. It has also been tested on a real AM4 PC.
 
 ## Get it
 
