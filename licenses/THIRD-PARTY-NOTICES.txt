@@ -1,0 +1,62 @@
+THIRD-PARTY NOTICES FOR VOLTFORGE
+
+VoltForge is Copyright (C) 2026 jon012198 and contributors. It is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY. The full text is in GPL-3.0.txt.
+Its complete source code is in the "source" folder and at https://github.com/jon012198/VoltForge
+
+
+1. ZenStates-Core.dll, included unchanged
+   By irusanov. GNU General Public License, version 3 (GPL-3.0.txt).
+   Version 1.91.640. SHA-256 BBFCD45EA9FF0FDABE776FBDAAD8735321777703D01C6B4292084D7A090485BE
+   The exact source code it was built from:
+   https://github.com/irusanov/ZenStates-Core/tree/33780e74e9f1b944e0c1e2e6c17944a5d85812f1
+   VoltForge is under the GPL because it uses this library.
+
+   Inside that file are also:
+
+   a. PawnIO modules (AMDFamily17, LpcIO, RyzenSMU, SmbusPIIX4), by namazso and contributors.
+      GNU Lesser General Public License, version 2.1 or later. Section 3 of that license allows passing them on under
+      the GNU General Public License, and that is what is done here. Source code:
+      https://github.com/namazso/PawnIO.Modules
+
+   b. Parts of Open Hardware Monitor, Copyright (C) Michael Moeller and contributors.
+      Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/
+      The source code of those parts is in the ZenStates-Core link above. The original project:
+      https://github.com/openhardwaremonitor/openhardwaremonitor
+
+
+2. NVIDIA Profile Inspector
+   The numbers and names of the NVIDIA driver settings come from this project. https://github.com/Orbmu2k/nvidiaProfileInspector
+
+   MIT License
+
+   Copyright (c) 2016 Orbmu2k
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+   persons to whom the Software is furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+   Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+3. With thanks, no code included
+   LibreHardwareMonitor (MPL-2.0), for how sensors on mainboards are laid out:
+   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+   PresentMon (MIT), for which Windows events mark a new frame: https://github.com/GameTechDev/PresentMon
+
+
+4. Not included, downloaded from its maker only if you agree
+   The PawnIO driver, by namazso, under its own license: https://pawnio.eu
+
+
+NAMES
+VoltForge is not made, approved or supported by AMD, NVIDIA, Intel, Microsoft, ASUS, Gigabyte, MSI, ASRock or any other
+company named in it. Product names and trademarks belong to their owners and are only used to say what works with what.
