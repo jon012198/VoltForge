@@ -51,7 +51,7 @@ Version              Settings, About shows the version, what changed, and gets n
 Keys                 Ctrl+1 to Ctrl+0 open the pages, F5 checks again, Ctrl+C copies the selected row.
 
 BEFORE YOU TUNE
-The app was made on a Ryzen 7 9800X3D with an RTX 5080. AM4 support has not been tried on a real AM4 PC yet.
+The app was made on a Ryzen 7 9800X3D with an RTX 5080. It has also been tested on a real AM4 PC.
 On the CPU undervolt page, start with Read my CPU: it changes nothing. If it shows a value for your CPU, go on with -5 or -10.
 Save your work first. Restart (not Shut down) clears every CPU undervolt and GPU setting made here.
 On AM4, read the notes beside a BIOS before updating: some boards need an older update first.
