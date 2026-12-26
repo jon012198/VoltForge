@@ -1,0 +1,43 @@
+# Builds VoltForge from the source in this repository, so anyone can see that a download comes from this code.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the library
+        shell: powershell
+        run: |
+          $want = 'BBFCD45EA9FF0FDABE776FBDAAD8735321777703D01C6B4292084D7A090485BE'
+          if ((Get-FileHash ZenStates-Core.dll).Hash -ne $want) { throw 'ZenStates-Core.dll is not the known file.' }
+
+      - name: Build
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File source\build.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+          (Get-Item VoltForge.exe).VersionInfo | Format-List ProductName, CompanyName, FileVersion
+          Get-FileHash VoltForge.exe | Format-List
+
+      - name: Put the download together
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory out\VoltForge | Out-Null
+          Copy-Item VoltForge.exe, ZenStates-Core.dll, 'READ ME FIRST.txt', licenses, source out\VoltForge -Recurse
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoltForge-unsigned
+          path: out
+          if-no-files-found: error
