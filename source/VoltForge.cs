@@ -318,7 +318,7 @@ partial class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Rectangle room = Screen.PrimaryScreen.WorkingArea;
         ClientSize = new Size(Math.Min(Ui.S(1060), room.Width * 9 / 10), Math.Min(Ui.S(800), room.Height * 9 / 10));
-        MinimumSize = new Size(Math.Min(Ui.Z(980), ClientSize.Width), Math.Min(Ui.S(616), ClientSize.Height));
+        MinimumSize = new Size(Math.Min(Ui.Z(980), ClientSize.Width), Math.Min(Ui.S(616), Math.Min(ClientSize.Height, Screen.AllScreens.Min(x => x.WorkingArea.Height)))); // it must also fit on a second, smaller screen
         StartPosition = FormStartPosition.CenterScreen;
         Theme.Load();
         Icon = AppMark.Icon;
@@ -415,6 +415,7 @@ partial class MainForm : Form
         Trail("looks set");
         ApplyTheme();
         Trail("theme set");
+        ((ThemedTabs)Tabs).Changing = Smooth;
         Tabs.SelectedIndexChanged += delegate { PageOpened(); };
         MarkNav();
         Shown += delegate { fitMenu(); PageOpened(); ReadProblems(true); UpdateTemps(); }; // the first reading is taken early, so Temps opens filled in
@@ -438,11 +439,13 @@ partial class MainForm : Form
         if (Tabs.SelectedTab == startupTab) ListStartup();
         if (Tabs.SelectedTab == storageTab && smartList.Visible) FitRows(smartList);
         if (Tabs.SelectedTab == storageTab && !cleanMeasured) { cleanMeasured = true; FitRows(cleanList); MeasureClean(); }
+        FitWaiting();
         if (Tabs.SelectedIndex == 4 && !bootRead) { bootRead = true; RefreshBoot(); }
     }
 
     void ApplyTheme()
     {
+        Smooth();
         Theme.Apply(this);
         themeButton.Text = "Colors: " + Theme.ColorName;
         ShowMode(); // redraws the colored headings
@@ -485,9 +488,12 @@ partial class MainForm : Form
 
     // As tall as its rows, for short lists with something below them. Follows the window from then on.
     static readonly Dictionary<ListView, int> headers = new Dictionary<ListView, int>();
+    static readonly HashSet<ListView> fitLater = new HashSet<ListView>();
     static void FitRows(ListView v)
     {
         v.Dock = DockStyle.Fill;
+        if (v.Parent == null) { fitLater.Add(v); return; } // on a tab that is not open, where it cannot be measured
+        fitLater.Remove(v);
         if (v.Items.Count == 0) return;
         if (!headers.ContainsKey(v))
         {
@@ -501,7 +507,7 @@ partial class MainForm : Form
                 width = v.Width;
                 v.BeginInvoke((Action)delegate { if (!v.IsDisposed) FitRows(v); }); // once the page has finished moving things
             };
-            v.Disposed += delegate { headers.Remove(v); };
+            v.Disposed += delegate { headers.Remove(v); fitLater.Remove(v); };
         }
         Theme.FillLast(v);
         bool bar = v.Columns.Cast<ColumnHeader>().Sum(c => c.Width) > v.Width - 4; // a scroll bar below takes room too
@@ -1318,7 +1324,7 @@ partial class MainForm : Form
 
     static void Shot(MainForm f, string file)
     {
-        f.Refresh(); Application.DoEvents(); System.Threading.Thread.Sleep(200); Application.DoEvents(); DwmFlush(); DwmFlush(); // Windows has to be done drawing it too
+        f.Refresh(); Application.DoEvents(); System.Threading.Thread.Sleep(200); Application.DoEvents(); System.Threading.Thread.Sleep(80); Application.DoEvents(); DwmFlush(); DwmFlush(); // Windows has to be done drawing it too
         using (var b = new Bitmap(f.Width, f.Height)) { using (Graphics g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); PrintWindow(f.Handle, dc, 2); g.ReleaseHdc(dc); } b.Save(file); }
     }
 
@@ -1472,10 +1478,19 @@ partial class MainForm : Form
                 {
                     f.TestLooks(dir, check);
                     f.TestModes(dir, check);
-                    f.TestScroll(dir, check);
+                    f.TestTabs(dir, check);
+                    return Finish(dir, log, all);
+                }
+                if (only == "10") { f.TestScroll(dir, check); return Finish(dir, log, all); }
+                if (only == "11")
+                {
                     f.SetAllDeep(true);
                     f.TestScroll(dir, (what, ok) => check("advanced: " + what, ok));
-                    f.UseView("usual");
+                    return Finish(dir, log, all);
+                }
+                if (only == "13") { f.TestSmooth(dir, check); return Finish(dir, log, all); }
+                if (only == "12")
+                {
                     f.HideSome();
                     f.TestScroll(dir, (what, ok) => check("with parts hidden: " + what, ok));
                     return Finish(dir, log, all);
@@ -1519,26 +1534,26 @@ partial class MainForm : Form
                         check("fans listed", f.fanList.Items.Count == 4 + fr.Fans.Count(x => x.Key.StartsWith("gpu/")) && f.fanList.Items["it87952e/1"].SubItems[3].Text == "Steady at 80%");
                         f.fanList.Items["it8696e/0"].Selected = true; Application.DoEvents(); Shot(f, Path.Combine(dir, "fans-easy.png"));
                         check("easy view: modes and fans, no curves", f.fanModes.All(b => b.Visible) && f.fanGraph.Parent == null && f.fanWhy.Parent == null && f.easyButton.Primary && f.fanModeNote.Text.Contains("Quiet ") && f.fanList.GetItemRect(f.fanList.Items.Count - 1).Bottom <= f.fanList.ClientSize.Height);
-                        f.deepButton.PerformClick(); Application.DoEvents(); f.SampleFans(fr); check("in depth: everything, and it says why", f.fanGraph.Parent != null && f.fanReact.Visible && f.deepButton.Primary && f.fanWhy.Text.Contains("asks for"));
+                        f.deepButton.PerformClick(); Application.DoEvents(); f.SampleFans(fr); f.SetTab(16, 2); check("in depth: everything, and it says why", f.fanGraph.Parent != null && f.fanReact.Visible && f.deepButton.Primary && f.fanWhy.Text.Contains("asks for"));
                         f.fanTimes[0].SelectedIndex = 1; check("own reaction times: " + f.fanReact.Text, f.fanPlan.React == "own" && f.fanPlan.Times[0] == 1 && f.fanPlan.Times[1] == 15 && f.fanReact.Text == "My own"); f.fanReact.SelectedIndex = 1; check("and back", f.fanPlan.Times[0] == 4 && f.fanTimes[0].Text == "4 s");
                         f.fanBoost.SelectedIndex = 6; check("boost for one fan: " + f.fanList.Items["it8696e/0"].SubItems[3].Text, f.fanList.Items["it8696e/0"].SubItems[3].Text.EndsWith(", +10%")); f.fanBoost.SelectedIndex = 4;
                         File.WriteAllText(FanMarker, Boot()); bool leftOver = f.FansLeftOver(); f.fansOn = true; bool running = f.FansLeftOver(); f.fansOn = false; File.Delete(FanMarker); check("the note of a crash does not count while the app runs the fans", leftOver && !running);
                         string rulesWere = string.Join(" ", f.fanPlan.Rules.Select(x => x.Key + x.Value.Follows)); f.fanPlan.Rule("it8696e/4").Follows = "bios"; f.lastReadings = fr; bool yes = f.TryEasy(false, "x", ""); check("easy setup keeps nothing without a yes", !yes && f.fanPlan.Rule("it8696e/4").Follows == "bios"); f.fanPlan.Rule("it8696e/4").Follows = "water+case"; check("and the rest is as it was", string.Join(" ", f.fanPlan.Rules.Select(x => x.Key + x.Value.Follows)) == rulesWere);
-                        f.fanList.Items["it87952e/1"].Selected = true; Application.DoEvents(); check("pump has a slider that stops at 60%", f.fanFixed.Visible && f.fanFixed.Min == 60 && f.fanPump.Text == "Pump: Yes"); Shot(f, Path.Combine(dir, "fan-pump.png"));
+                        f.SetTab(16, 1); f.fanList.Items["it87952e/1"].Selected = true; Application.DoEvents(); check("pump has a slider that stops at 60%", f.fanFixed.Visible && f.fanFixed.Min == 60 && f.fanPump.Text == "Pump: Yes"); Shot(f, Path.Combine(dir, "fan-pump.png"));
                         f.fanList.Items["it8696e/0"].Selected = true; Application.DoEvents();
-                        f.fanGraph.Move_(3, 99, 5); PointF mv = f.fanGraph.Curve.Points[3]; check("a point stays between its neighbors", mv.X == 42 && mv.Y == 42); f.fanGraph.Move_(3, 40, 55);
+                        f.SetTab(16, 2); f.fanGraph.Move_(3, 99, 5); PointF mv = f.fanGraph.Curve.Points[3]; check("a point stays between its neighbors", mv.X == 42 && mv.Y == 42); f.fanGraph.Move_(3, 40, 55);
                         f.SampleFans(new SensorHub(false).Read()); Shot(f, Path.Combine(dir, "fans.png"));
                         check("the case fans come first", f.fanList.Items[0].Name == "it8696e/0" && f.fanList.Items[f.fanList.Items.Count - 1].Name.StartsWith("gpu/"));
-                        f.fanModes[0].PerformClick(); Shot(f, Path.Combine(dir, "fans-quiet.png")); check("fan mode chosen and saved", f.fanPlan.Mode == "quiet" && File.ReadAllText(FanFile).Contains("mode=quiet") && ((ThemedButton)f.fanModes[0]).Primary && !((ThemedButton)f.fanModes[1]).Primary); f.fanModes[1].PerformClick();
+                        f.SetTab(16, 0); f.fanModes[0].PerformClick(); Shot(f, Path.Combine(dir, "fans-quiet.png")); check("fan mode chosen and saved", f.fanPlan.Mode == "quiet" && File.ReadAllText(FanFile).Contains("mode=quiet") && ((ThemedButton)f.fanModes[0]).Primary && !((ThemedButton)f.fanModes[1]).Primary); f.fanModes[1].PerformClick();
                         f.NameFan("it8696e/0", "Top front"); Application.DoEvents(); check("fan renamed in the list", f.fanList.Items["it8696e/0"].Text == "Top front");
                         f.fanPlan.Rule("it8696e/0").Follows = "water"; f.CopyRule("it8696e/0", f.OtherCaseFans("it8696e/0")); check("one setting for all case fans, not the pump", f.fanPlan.Rule("it87952e/0").Follows == "water" && f.fanPlan.Rule("it87952e/1").Follows == "fixed" && f.fanPlan.Rule("gpu/0").Follows == "bios");
                         var dry = new Readings(); dry.Fans["it87952e/1"] = new FanNow { Rpm = 0 }; for (int k = 0; k < 3; k++) f.WatchPump(dry); bool soon = f.pumpDown != ""; f.WatchPump(new Readings()); f.WatchPump(dry);
                         check("a stopped pump is on top of the overview", !soon && f.Findings()[0].Title == "System fan 6 shows no speed"); f.FanText(); check("and on the Fans page", f.fanStatus.Text.StartsWith("Your pump"));
                         f.SampleFans(new SensorHub(false).Read()); check("gone when it turns again", f.pumpDown == "" && !f.Findings().Any(x => x.Title.Contains("shows no speed")));
                         f.StartFans(); check("tests never start fan control", !f.fansOn && f.fanProcess == null);
-                        Size roomy = f.Size; f.Size = f.MinimumSize; Application.DoEvents(); PageGrid fg = f.OpenGrid; fg.ScrollBy(100000); Application.DoEvents();
-                        check("in depth scrolls to its end in the smallest window", fg.VerticalScroll.Visible && !fg.HorizontalScroll.Visible && f.fanGraph.Bottom <= fg.ClientSize.Height && f.fanGraph.Height >= Ui.S(170)); Shot(f, Path.Combine(dir, "fans-small.png")); f.Size = roomy;
-                        f.easyButton.PerformClick(); Application.DoEvents(); check("easy again", f.fanGraph.Parent == null); f.SetDeep(16, true);
+                        f.SetTab(16, 2); Size roomy = f.Size; f.Size = f.MinimumSize; Application.DoEvents(); PageGrid fg = f.OpenGrid; fg.ScrollBy(100000); Application.DoEvents();
+                        check("the curves fit or scroll to their end in the smallest window", !fg.HorizontalScroll.Visible && f.fanGraph.Bottom <= fg.ClientSize.Height && f.fanGraph.Height >= Ui.S(170)); Shot(f, Path.Combine(dir, "fans-small.png")); f.Size = roomy;
+                        f.easyButton.PerformClick(); Application.DoEvents(); check("easy again", f.fanGraph.Parent == null); f.SetDeep(16, true); f.SetTab(16, 0);
                     }
                     if (i == 15)
                     {
@@ -1575,13 +1590,13 @@ partial class MainForm : Form
                     if (i == 12)
                     {
                         foreach (DriveView v in f.diskViews) log.AppendLine("  SMART " + v.Letter + " " + (v.Smart == null ? "none" : v.Smart.Verdict() + " " + string.Join("; ", v.Smart.Values().Select(x => x.Id + " " + x.Name + " " + x.Value + " (" + x.Short + ")"))));
-                        check("SMART read from the drives", f.diskViews.Any(x => x.Smart != null) && f.smartList.Items.Count >= 6 && f.smartStatus.Text.StartsWith(f.diskViews[0].Letter));
-                        check("SMART list shows 14 rows and the explanation", f.smartList.GetItemRect(Math.Min(13, f.smartList.Items.Count - 1)).Bottom <= f.smartList.ClientSize.Height && f.smartText.Height >= Ui.S(250) && f.smartText.Text.Contains("WHEN TO WORRY"));
+                        f.SetTab(12, 1); Application.DoEvents(); check("SMART read from the drives", f.diskViews.Any(x => x.Smart != null) && f.smartList.Items.Count >= 6 && f.smartStatus.Text.StartsWith(f.diskViews[0].Letter));
+                        check("SMART list shows 14 rows and the explanation: row " + f.smartList.GetItemRect(0) + ", list " + f.smartList.Bounds + " in " + f.smartList.ClientSize + ", text " + f.smartText.Height + ", items " + f.smartList.Items.Count + ", header " + headers[f.smartList], f.smartList.GetItemRect(Math.Min(13, f.smartList.Items.Count - 1)).Bottom <= f.smartList.ClientSize.Height && f.smartText.Height >= Ui.S(250) && f.smartText.Text.Contains("WHEN TO WORRY"));
                         SmartItem hurt = f.smartList.Items.Cast<SmartItem>().FirstOrDefault(x => x.Is.Id == "0E");
                         if (hurt != null) { hurt.Selected = true; f.ShowSmart(); check("the chosen SMART row stays chosen", f.smartList.SelectedItems.Count == 1 && f.smartList.SelectedItems[0].Text == "0E" && f.smartText.Text.Contains("Media and Data Integrity Errors")); }
                     }
-                    if (i == 12) { var sw = Stopwatch.StartNew(); while (f.cleanBusy && sw.ElapsedMilliseconds < 15000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } check("cleanup measured: " + f.cleanStatus.Text, f.cleanStatus.Text.Contains("can be freed")); f.cleanList.Items[2].Selected = true; check("the whole cleanup list shows", f.cleanList.GetItemRect(f.cleanList.Items.Count - 1).Bottom <= f.cleanList.ClientSize.Height && f.cleanList.GetItemRect(0).Top > 0);
-                        f.sizeDrive.Items.Clear(); f.sizeDrive.Items.Add("C:"); f.sizeDrive.SelectedIndex = 0;
+                    if (i == 12) { f.SetTab(12, 2); Application.DoEvents(); var sw = Stopwatch.StartNew(); while (f.cleanBusy && sw.ElapsedMilliseconds < 15000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } check("cleanup measured: " + f.cleanStatus.Text, f.cleanStatus.Text.Contains("can be freed")); f.cleanList.Items[2].Selected = true; check("the whole cleanup list shows", f.cleanList.GetItemRect(f.cleanList.Items.Count - 1).Bottom <= f.cleanList.ClientSize.Height && f.cleanList.GetItemRect(0).Top > 0);
+                        f.SetTab(12, 3); Application.DoEvents(); f.sizeDrive.Items.Clear(); f.sizeDrive.Items.Add("C:"); f.sizeDrive.SelectedIndex = 0;
                         var gb = new SizeNode { Name = "C:\\", Folder = true }; long part = 90;
                         foreach (string n in new[] { "Users", "Program Files (x86)", "Windows", "Games", "pagefile.sys" }) { gb.Kids.Add(new SizeNode { Name = n, Folder = !n.EndsWith(".sys"), Size = part << 30, Parent = gb }); gb.Size += part << 30; part /= 2; }
                         gb.Kids[0].Kids.Add(new SizeNode { Name = "Video.mp4", Size = 40L << 30, Parent = gb.Kids[0] });
@@ -1610,7 +1625,7 @@ partial class MainForm : Form
                 check("text size steps stop at the ends", Ui.Sizes.Contains(Ui.Next(1)) && Ui.Next(1) >= Ui.Percent && Ui.Next(-1) <= Ui.Percent);
                 Rectangle left = f.Bounds; f.SaveWindow(); f.Bounds = new Rectangle(left.X + 30, left.Y + 20, left.Width - 40, left.Height - 40); f.LoadWindow();
                 Rectangle area = Screen.FromRectangle(left).WorkingArea;
-                check("window comes back where it was", f.Bounds == Fit(left, left.Size, area));
+                check("window comes back where it was: " + f.Bounds + " for " + left + " on " + area + ", at least " + f.MinimumSize, f.Bounds == Fit(left, left.Size, area));
                 f.notes.Text = "EXPO: on";
                 f.SaveNotes();
                 check("notes saved", File.ReadAllText(Path.Combine(UserDir, "my-bios-settings.txt")) == "EXPO: on");

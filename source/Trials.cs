@@ -281,9 +281,10 @@ partial class MainForm
         if (trialIsAfter) t.After = trialNow;
         else { t = new Trial { Name = trialName.Text.Trim(), Before = trialNow }; trials.Add(t); }
         if (!Testing) System.Media.SystemSounds.Asterisk.Play();
-        TrialEnd(trialIsAfter ? "Done. The result is below." : "Done. Now change one thing, then choose Measure after.");
+        TrialEnd(trialIsAfter ? "Done. The answer is on the Result tab." : "Done. Now change one thing, then choose Measure after.");
         try { SaveTrials(); } catch (Exception ex) { trialStatus.Text = "Measured, but it could not be saved: " + ex.Message; }
         ListTrials(t);
+        if (t.After != null) SetTab(TrialIndex, 1);
     }
 
     void TestTrials(string dir, Action<string, bool> check)

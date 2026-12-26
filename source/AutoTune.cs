@@ -328,7 +328,7 @@ partial class MainForm
 
     void TestTune(string dir, Action<string, bool> check)
     {
-        Tabs.SelectedTab = uvTab;
+        Tabs.SelectedTab = uvTab; SetTab(3, 1);
         check("auto tune waits for the CPU to be read", !tuneButton.Enabled && tuneStatus.Text.Contains("above first"));
         var t = new Tuner(new int[8], 1) { Boot = "x" };
         cpuTuner = t;

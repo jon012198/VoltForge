@@ -280,7 +280,7 @@ partial class MainForm
         ShowNewApp(new NewVersion { Version = new Version(About.Version) }, true);
         check("the newest version is said to be the newest", appStatus.Text.Contains("newest version, " + About.Version) && !Findings().Any(x => x.Title.Contains("VoltForge")));
         AppSay("");
-        Tabs.SelectedIndex = 13; for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(10); }
+        Tabs.SelectedIndex = 13; SetTab(13, 4); for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(10); }
         Shot(this, Path.Combine(dir, "about.png"));
         ShowFindings();
     }

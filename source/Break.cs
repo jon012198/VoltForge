@@ -53,7 +53,7 @@ partial class MainForm
                 Trail("shown");
                 m.SaveNotesQuietly();
                 var sw = Stopwatch.StartNew(); while (!m.LoadTask.IsCompleted && sw.ElapsedMilliseconds < 8000) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
-                for (int i = 0; i < m.Tabs.TabCount; i++) { Trail("page " + i); m.Tabs.SelectedIndex = i; Application.DoEvents(); }
+                for (int i = 0; i < m.Tabs.TabCount; i++) { Trail("page " + i); m.Tabs.SelectedIndex = i; Application.DoEvents(); m.EachTab(delegate { }); }
                 m.ShowTemps(new Readings { GpuTemp = 50 });
                 m.SaveWindow();
                 Trail("closing");
@@ -226,7 +226,7 @@ partial class MainForm
             string did = "";
             try
             {
-                switch (x.Next(10))
+                switch (x.Next(12))
                 {
                     case 0: case 1: did = "page " + x.Next(Tabs.TabCount); steps.Add(did); Tabs.SelectedIndex = int.Parse(did.Substring(5)); break;
                     case 2: case 3: { Look l = looks[x.Next(looks.Count)]; steps.Add("look " + l.Id); SetLook(l.Id, !Shows(l.Id)); break; }
@@ -256,6 +256,7 @@ partial class MainForm
                         for (int i = x.Next(4); i > 0; i--) r.Fans["gpu/" + i] = new FanNow { Percent = x.Next(100), Rpm = x.Next(3000) };
                         steps.Add("readings"); ShowTemps(r); break;
                     }
+                    case 10: case 11: { TabSet t = tabSets[x.Next(tabSets.Count)]; int k = x.Next(t.Names.Length); steps.Add("tab " + t.Index + "-" + k); if (x.Next(2) == 0) Tabs.SelectedIndex = t.Index; SetTab(t.Index, k); break; }
                     default:
                         if (x.Next(3) == 0) { string k = new[] { "usual", "simple", "all" }[x.Next(3)]; steps.Add("view " + k); UseView(k); }
                         else { steps.Add("color"); Theme.NextColor(); ApplyTheme(); }
@@ -273,7 +274,7 @@ partial class MainForm
         check(n + " random actions, seed " + seed + ": " + bad, bad == "");
         Size = usual;
         UseView("usual");
-        check("back to usual after all that", temps.Items.Count == rows.Count - looks.Count(l => l.Group == RowsGroup && !l.Usual) && looks.Where(l => l.Page != null).All(l => l.Parts.All(c => l.Page.Controls.Contains(c) == looks.All(o => o.Usual || !o.Parts.Contains(c)))));
+        check("back to usual after all that", temps.Items.Count == rows.Count - looks.Count(l => l.Group == RowsGroup && !l.Usual) && looks.Where(l => l.Page != null).GroupBy(l => l.Page).Select(p => new { P = p, On = OnPage(p.Key) }).All(p => p.P.All(l => l.Parts.All(c => p.On.ContainsKey(c) == looks.All(o => o.Usual || !o.Parts.Contains(c))))));
     }
 
     // Opens every page a few times and writes down how long each takes, and what the app is busy with meanwhile.

@@ -148,7 +148,7 @@ class SizeScan
                 case "users": return "Your files, and data of your programs";
                 case "pagefile.sys": case "swapfile.sys": return "Extra memory for Windows. Leave it alone";
                 case "hiberfil.sys": return "For fast startup. Leave it alone";
-                case "$recycle.bin": return "The Recycle Bin. Empty it above";
+                case "$recycle.bin": return "The Recycle Bin. Empty it on the Clean up tab";
                 case "system volume information": return "Restore points. Leave it alone";
             }
         if (name == "steamapps") return "Steam games. Remove them in Steam";

@@ -114,7 +114,7 @@ partial class MainForm
         TableLayoutPanel g;
         TabPage p = Page("Settings", out g);
         g.AutoScroll = true;
-        Add(g, Heading("Alerts and recording"), false);
+        Add(g, Heading("Heat alerts"), false);
         settingsAlert = Btn("", ToggleAlerts, false);
         Setting(g, "Heat alerts", "A beep and a message when a temperature or the GPU power cable goes past its limit.", settingsAlert);
         FlowLayoutPanel limits = Row(Limit("CPU", "cpu-limit", CpuLimits, CpuLimit), Limit("GPU", "gpu-limit", GpuLimits, GpuLimit), Limit("Water", "water-limit", WaterLimits, WaterLimit));
@@ -133,6 +133,7 @@ partial class MainForm
         Setting(g, "Alert sound", "The beep. Off, only the message shows.", settingsSound);
         Setting(g, "Alert again after", "While something stays too hot.", Pick("Alert again after", AlertAgain.Select(x => (object)(x + " minutes")).ToArray(), Array.IndexOf(AlertAgain, Prefs.Number("alert-again", 10, AlertAgain)), delegate(int i) { Prefs.Set("alert-again", AlertAgain[i].ToString()); }));
         settingsDeep.Add(LastRow(g));
+        Add(g, Heading("Readings and recording"), false);
         Setting(g, "Read the sensors every", "Faster shows short peaks, slower uses less CPU. At least every 1.5 seconds while the app runs your fans.", Pick("Read the sensors every", Paces.Select(x => (object)((x / 1000.0).ToString("0.#") + (x == 1000 ? " second" : " seconds"))).ToArray(), Array.IndexOf(Paces, Prefs.Number("pace", 1500, Paces)), delegate(int i) { Prefs.Set("pace", Paces[i].ToString()); }));
         settingsDeep.Add(LastRow(g));
         settingsRecord = Btn("", delegate { SetRecording(!Prefs.On("record", true)); }, false);
@@ -289,6 +290,7 @@ partial class MainForm
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        if (!shownOnce) Curtain.Cloak(this, true);
         if (!Testing) OneCopy.Listen(Handle);
     }
 

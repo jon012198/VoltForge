@@ -246,6 +246,8 @@ partial class MainForm
             string name = PageName(i);
             l.Add(new Spot { Text = name, PageName = name, Page = i, Words = about == null ? "" : about.Note });
             foreach (Control c in GridOf(i).Everything()) Collect(c, i, name, l);
+            TabSet t = TabsOf(i);
+            if (t != null) for (int k = 0; k < t.Names.Length; k++) l.Add(new Spot { Text = t.Names[k], Words = "tab", PageName = name, Page = i, At = t.Own(k)[0] });
         }
         foreach (Row_ r in rows) l.Add(new Spot { Text = r.Name, PageName = PageName(1), Page = 1, Words = r.About + " temperature reading sensor", At = temps, Item = r.Item });
         foreach (Look x in looks.Where(x => x.Group == PagesGroup || x.Group == SideGroup)) l.Add(new Spot { Text = "Show or hide: " + x.Name, PageName = PageName(CustomizeIndex), Page = CustomizeIndex, Words = x.Note, At = lookList, Item = null });
@@ -299,6 +301,7 @@ partial class MainForm
         Control row = s.At;
         while (row.Parent != null && row.Parent != g) row = row.Parent; // the row of the page it is on, also when that is hidden
         if (DeepParts(s.Page).Contains(row) || s.At == gameShow || s.At == gameSync || s.At == gpuFine) SetDeep(s.Page, true);
+        ShowTabOf(s.Page, row);
         g.ShowChild(row);
         if (s.Item != null && s.Item.ListView == temps) { temps.SelectedItems.Clear(); s.Item.Selected = true; s.Item.EnsureVisible(); }
         if (s.At == lookList) lookPick.SelectedIndex = s.Text.EndsWith("buttons") || !looks.Any(x => x.Group == PagesGroup && s.Text.EndsWith(": " + x.Name)) ? SideGroup : PagesGroup;
@@ -400,6 +403,7 @@ partial class MainForm
 
     // ---------- Temps: the graph ----------
     ReadingGraph graph = new ReadingGraph();
+    ComboBox graphPick;
     Control[] tempsDeep;
     static readonly int[] Spans = { 5, 15, 30, 60 };
 
@@ -407,11 +411,20 @@ partial class MainForm
     {
         Add(g, graph, true);
         g.RowStyles[g.RowCount - 1] = new RowStyle(SizeType.Percent, 60);
-        Label t = Text_("Select a reading above to see it here. Show:");
+        Label t = Text_("Show:");
         t.Margin = new Padding(3, 11, 3, 3);
         ComboBox span = Pick("Time in the graph", Spans.Select(x => (object)(x + " minutes")).ToArray(), 1, delegate(int i) { graph.Minutes = Spans[i]; graph.Invalidate(); });
         span.Margin = new Padding(3, 8, 12, 3);
-        Add(g, Row(t, span, Btn("Save readings for Excel", SaveReadings, false)), false);
+        graphPick = Pick("Reading in the graph", rows.Select(r => (object)r.Name).ToArray(), -1, delegate(int i)
+        {
+            if (graph.Name_ == rows[i].Name) return;
+            temps.SelectedItems.Clear();
+            if (temps.Items.Contains(rows[i].Item)) rows[i].Item.Selected = true;
+            ShowReading(rows[i]);
+        });
+        graphPick.Width = Ui.Z(230);
+        graphPick.Margin = new Padding(3, 8, 8, 3);
+        Add(g, Row(t, graphPick, span, Btn("Save readings for Excel", SaveReadings, false)), false);
         tempsDeep = new Control[] { graph, span.Parent };
         temps.HideSelection = false;
         temps.MultiSelect = false;
@@ -422,11 +435,16 @@ partial class MainForm
     {
         Row_ r = temps.SelectedItems.Count == 0 ? null : rows.FirstOrDefault(x => x.Item == temps.SelectedItems[0]);
         if (r == null && graph.Name_ != "") { graph.Invalidate(); return; } // stays on the last one
-        r = r ?? rows.First(x => x.Name == "GPU temperature");
+        ShowReading(r ?? rows.First(x => x.Name == "GPU temperature"));
+    }
+
+    void ShowReading(Row_ r)
+    {
         graph.Name_ = r.Name;
         graph.Data = r.Past;
         graph.Say = v => Show(v, r);
         graph.AccessibleName = r.Name + " over time";
+        graphPick.SelectedIndex = rows.IndexOf(r);
         graph.Invalidate();
     }
 
@@ -604,7 +622,8 @@ partial class MainForm
                 Control[] parts = DeepParts(i);
                 bool two = deepIds.ContainsKey(i);
                 if (easyButton.Visible != two || (two && (deep ? !deepButton.Primary : !easyButton.Primary))) wrong.Add(Tabs.SelectedTab.Text + " buttons");
-                if (parts.Any(c => GridOf(i).Controls.Contains(c) != deep)) wrong.Add(Tabs.SelectedTab.Text + " rows");
+                Dictionary<Control, int> all = OnPage(GridOf(i));
+                if (parts.Any(c => all.ContainsKey(c) != deep)) wrong.Add(Tabs.SelectedTab.Text + " rows");
             }
         check("easy and advanced on " + deepIds.Count + " pages: " + string.Join(", ", wrong), wrong.Count == 0 && deepIds.Count == 11);
         check("more about the PC: " + string.Join("; ", moreList.Items.Cast<ListViewItem>().Select(x => x.Text)), moreList.Items.Count >= 5 && moreList.Items.Cast<ListViewItem>().Any(x => x.Text == "Memory stick"));

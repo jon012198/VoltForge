@@ -120,6 +120,9 @@ static class Theme
             SetWindowTheme(c.Handle, "DarkMode_Explorer", null);
     }
 
+    // Drawn out of sight first, so nothing flickers.
+    static readonly System.Reflection.PropertyInfo buffered = typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
     // Colors a control and everything inside it. Tag "accent", "warn" or "muted" picks the text color,
     // "side" and "card" the background for everything inside.
     public static void Apply(Control c) { Apply(c, c.Parent == null || c is Form ? Back : c.Parent.BackColor); }
@@ -133,6 +136,7 @@ static class Theme
         c.ForeColor = tag == "accent" ? For(c).A : tag == "warn" ? WarnText : tag == "muted" ? Muted : Text;
         var list = c as ListView;
         if (list != null) foreach (ListViewItem i in list.Items) Paint(i);
+        if (c is Panel) buffered.SetValue(c, true, null);
         c.HandleCreated -= Native;
         c.HandleCreated += Native;
         if (c.IsHandleCreated) Native(c, EventArgs.Empty);
@@ -150,7 +154,7 @@ static class Theme
     public static void Setup(ListView v)
     {
         v.OwnerDraw = true;
-        typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(v, true, null); // no flicker
+        buffered.SetValue(v, true, null);
         v.BorderStyle = BorderStyle.None;
         v.SmallImageList = new ImageList { ImageSize = new Size(1, Math.Min(256, Ui.S(25))) }; // the only way to set the row height
         // Windows picks dark text for the selected row and the one under the mouse, so rows are drawn here.
@@ -318,6 +322,8 @@ class ThemedCombo : ComboBox
 
 class ThemedTabs : TabControl
 {
+    public Action Changing;
+
     public ThemedTabs()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -328,6 +334,7 @@ class ThemedTabs : TabControl
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x1328) { m.Result = (IntPtr)1; return; }
+        if (m.Msg == 0x130C && Changing != null) Changing(); // another page is about to open
         base.WndProc(ref m);
     }
 

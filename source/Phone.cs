@@ -205,7 +205,7 @@ partial class MainForm
 
     void TestPhone(Action<string, bool> check)
     {
-        Tabs.SelectedTab = overlayTab;
+        Tabs.SelectedTab = overlayTab; SetTab(OverlayIndex, 1);
         Prefs.Set("phone", true);
         PhoneShow();
         phone.Data = PhoneData(new Readings { GpuTemp = 99, CpuTemp = 50 });

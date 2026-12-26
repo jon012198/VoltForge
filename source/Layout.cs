@@ -587,6 +587,7 @@ partial class MainForm
     List<Finding> shown = new List<Finding>();
     void ShowFindings()
     {
+        if (Tabs.SelectedIndex == OverviewIndex) Smooth();
         List<Finding> list = Findings(), ignored = AllFindings().Where(x => !list.Any(y => y.Key == x.Key)).ToList();
         bool hidden = Prefs.On("worth-hidden", false);
         int folded = 0, open = list.Count;

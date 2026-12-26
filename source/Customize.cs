@@ -89,7 +89,9 @@ partial class MainForm
         lookList.ItemChecked += delegate(object o, ItemCheckedEventArgs e)
         {
             var i = (LookItem)e.Item;
-            if (i.Checked != Shows(i.Is.Id)) SetLook(i.Is.Id, i.Checked); // Windows also sends this for rows that are only being added
+            if (!IsHandleCreated || i.Checked == Shows(i.Is.Id)) return;
+            // Windows also sends this while it only rebuilds the list, first without the tick and then with it. What counts is how it ends.
+            BeginInvoke((Action)delegate { if (i.ListView != null && i.Checked != Shows(i.Is.Id)) { lookChanges++; SetLook(i.Is.Id, i.Checked); } });
         };
         Add(g, lookList, true);
         Add(g, Heading("Start and colors"), false);
@@ -102,11 +104,13 @@ partial class MainForm
         Setting(g, "Page to open with", "The page you see when the app starts.", startPick);
         string[] colors = new[] { "Mix" }.Concat(Theme.All.Select(h => h.Name)).ToArray();
         Setting(g, "Colors", "Mix gives each group of pages its own color.", colorPick = Pick("Colors", colors, Math.Max(0, Array.IndexOf(colors, Theme.ColorName)), delegate(int i) { if (Theme.ColorName == colors[i]) return; Theme.SetColor(colors[i]); ApplyTheme(); }));
+        Add(g, new Label(), true);
         lookPick.SelectedIndexChanged += delegate { ListLooks(); };
         return p;
     }
 
     ComboBox colorPick;
+    int lookChanges; // for the test
 
     class PageChoice { public int Index; public string Text; public override string ToString() { return Text; } }
 
@@ -153,6 +157,7 @@ partial class MainForm
         Part("storage.space", 12, "What takes up space", "Your biggest folders", Section(12, 3));
 
         DeepLooks();
+        SetupTabs();
         string[] usualOff = { "GPU memory speed", "GPU memory load", "GPU fans", "GPU slot speed" };
         string[] simple = { "CPU temperature", "GPU temperature", "GPU memory", "Water", "Hottest drive", "CPU power", "CPU load", "GPU power", "GPU load" };
         var about = new Dictionary<string, string>
@@ -246,16 +251,19 @@ partial class MainForm
     // Puts every page the way it was chosen. Only what is different is touched.
     void ApplyLooks()
     {
+        Smooth();
         HashSet<string> flipped = Flipped();
         Dictionary<string, bool> on = looks.ToDictionary(x => x.Id, x => x.Usual != flipped.Contains(x.Id));
         // A row can be both a part of its own and a part of Advanced: it shows when both say so.
-        var off = new HashSet<Control>(looks.Where(x => x.Page != null && !on[x.Id]).SelectMany(x => x.Parts));
+        HashSet<Control> off = LooksOff();
+        var tabbed = new HashSet<Control>(tabSets.SelectMany(t => t.All));
         foreach (NavButton b in nav) { bool v; b.Off = on.TryGetValue("page:" + b.Name, out v) && !v; }
         foreach (Look l in looks.Where(x => x.Page != null))
         {
-            l.Page.ShowRows(l.Parts.Where(c => off.Contains(c)).ToArray(), false);
-            l.Page.ShowRows(l.Parts.Where(c => !off.Contains(c)).ToArray(), true);
+            l.Page.ShowRows(l.Parts.Where(c => off.Contains(c) && !tabbed.Contains(c)).ToArray(), false);
+            l.Page.ShowRows(l.Parts.Where(c => !off.Contains(c) && !tabbed.Contains(c)).ToArray(), true);
         }
+        foreach (TabSet t in tabSets) ShowTab(t, off);
         ApplyDeep();
         ShowTiles(on["tile:cpu"], on["tile:gpu"], on["tile:water"]);
         ListViewItem[] want = rows.Where(r => on["row:" + r.Name]).Select(r => r.Item).ToArray();
@@ -299,7 +307,7 @@ partial class MainForm
         b.ContextMenuStrip = menu;
     }
 
-    void OpenLooks(int group) { lookPick.SelectedIndex = group; Tabs.SelectedIndex = CustomizeIndex; }
+    void OpenLooks(int group) { lookPick.SelectedIndex = group; SetTab(CustomizeIndex, 0); Tabs.SelectedIndex = CustomizeIndex; }
 
     static string AlertId(string name) { return name.EndsWith("GPU power cable") ? "alert:cable" : "alert:" + name; }
 
@@ -312,7 +320,7 @@ partial class MainForm
     void TestLooks(string dir, Action<string, bool> check)
     {
         int before = Tabs.SelectedIndex;
-        Func<int, string> seen = page => string.Join(",", GridOf(page).Controls.Cast<Control>().OrderBy(c => GridOf(page).GetRow(c)).Select(c => c.GetType().Name + GridOf(page).GetRow(c)));
+        Func<int, string> seen = page => string.Join(",", OnPage(GridOf(page)).OrderBy(c => c.Value).Select(c => c.Key.GetType().Name + c.Value));
         string[] full = Enumerable.Range(0, Tabs.TabCount).Select(seen).ToArray();
         float[] shares = Enumerable.Range(0, Tabs.TabCount).Select(i => GridOf(i).RowStyles.Cast<RowStyle>().Sum(s => s.Height)).ToArray();
         check("every page, part, reading and alert can be chosen: " + looks.Count, looks.Select(x => x.Id).Distinct().Count() == looks.Count && looks.All(x => x.Name != "" && !x.Id.Contains("|")) && looks.Count(x => x.Group == PagesGroup) == nav.Count - 3 && looks.Where(x => x.Page != null).All(x => x.Parts.Length > 0 && x.Parts.All(c => c != null)));
@@ -328,7 +336,7 @@ partial class MainForm
         SetLook("page:4", true); check("and comes back", button.Visible && Prefs.Word("view") == "");
 
         HideSome();
-        check("parts leave their pages", GridOf(12).Controls.Count < full[12].Split(',').Length && tempsTop.Parent == null && !GridOf(16).Controls.Contains(fanGraph) && info.Parent == null);
+        check("parts leave their pages", seen(12).Split(',').Length < full[12].Split(',').Length && tempsTop.Parent == null && !OnPage(GridOf(16)).ContainsKey(fanGraph) && !OnPage(GridOf(0)).ContainsKey(info));
         foreach (int i in new[] { 0, 1, 12, 16 }) { Tabs.SelectedIndex = i; Application.DoEvents(); Shot(this, Path.Combine(dir, "less" + i + ".png")); }
         ShowTemps(lastReadings ?? new Readings()); FitRows(cleanList); // hidden parts are still filled in
         UseView("usual");

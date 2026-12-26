@@ -12,6 +12,9 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("VoltForge")]
 [assembly: AssemblyProduct("VoltForge")]
+[assembly: AssemblyDescription("Tunes and watches a Windows gaming PC. Open source: https://github.com/jon012198/VoltForge")]
+[assembly: AssemblyCompany("jon012198 and contributors")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 jon012198 and contributors. GNU GPL, version 3 or later.")]
 [assembly: AssemblyVersion(About.Version + ".0.0")]
 [assembly: AssemblyFileVersion(About.Version + ".0.0")]
 
@@ -25,10 +28,22 @@ class Release
 // For every update: raise Version and add a Release on top. The self-test fails when the two do not match.
 static class About
 {
-    public const string Version = "2.0";
+    public const string Version = "2.2";
 
     public static readonly Release[] Log =
     {
+        new Release { Version = "2.2", Day = "2026-12-26", Changes = new[]
+        {
+            "Pages, tabs and Easy or Advanced now change in one step, without parts drawing one by one. The window opens the same way.",
+            "Fixed: opening Customize or switching Easy and Advanced made the app redo every setting, which took over a second."
+        } },
+        new Release { Version = "2.1", Day = "2026-12-26", Changes = new[]
+        {
+            "Long pages now have tabs, so you no longer scroll past what you do not need. Ctrl+Page Down and Ctrl+Page Up go through them, and the search box opens the right one.",
+            "With very large text, the window now also fits on a smaller second screen.",
+            "Temps and power: pick the reading for the graph right beside it.",
+            "The program file now says who made it, under which license, and where its source code is. Windows Defender wrongly took 2.0 for a virus."
+        } },
         new Release { Version = "2.0", Day = "2026-12-26", Changes = new[]
         {
             "Crash detective, on the Problem log: lays your crashes side by side and shows what they share, compared with normal play.",
@@ -148,6 +163,7 @@ partial class MainForm
 
     void ToggleChanges()
     {
+        Smooth();
         bool open = aboutButton.Text == "What's new";
         aboutLog.Visible = open;
         aboutButton.Text = open ? "Close" : "What's new";
@@ -214,11 +230,13 @@ partial class MainForm
         crashes = before; shutdowns = stops; missing.Clear();
         ShowFindings();
         Tabs.SelectedIndex = 13;
+        SetTab(13, 4);
         ToggleChanges();
         Application.DoEvents();
         check("the change log opens", aboutLog.Visible && aboutLog.Text.StartsWith("Version " + About.Version));
         Shot(this, System.IO.Path.Combine(dir, "about.png"));
         ToggleChanges();
+        SetTab(13, 0);
         Tabs.SelectedIndex = page;
     }
 }

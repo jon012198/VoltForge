@@ -191,8 +191,6 @@ partial class MainForm
         return true;
     }
 
-    static Control OpenPageOf(Control c) { while (!(c is TabPage)) c = c.Parent; return c; }
-
     void TestScroll(string dir, Action<string, bool> check)
     {
         int before = Tabs.SelectedIndex;
@@ -206,8 +204,10 @@ partial class MainForm
             {
                 Tabs.SelectedIndex = i;
                 Application.DoEvents();
+                EachTab(delegate(string tab)
+                {
                 PageGrid g = OpenGrid;
-                string name = Tabs.SelectedTab.Text + (small ? " (small)" : "");
+                string name = Tabs.SelectedTab.Text + (tab == "" ? "" : ", " + tab) + (small ? " (small)" : "");
                 bool bar = g.VerticalScroll.Visible;
                 if (bar) scrolls.Add(name);
                 if (g.HorizontalScroll.Visible) wrong.Add(name + " scrolls sideways");
@@ -221,10 +221,14 @@ partial class MainForm
                 if (small && bar) Shot(this, Path.Combine(dir, "scroll" + i + ".png"));
                 g.ScrollBy(-100000);
                 if (bar && g.AutoScrollPosition.Y != 0) wrong.Add(name + " does not go back up");
+                });
             }
         }
         check("every page scrolls when it has to, and only then: " + string.Join(", ", wrong) + " | with a bar: " + string.Join(", ", scrolls), wrong.Count == 0 && scrolls.Count > 0);
-        Tabs.SelectedTab = (TabPage)OpenPageOf(aboutButton); // Settings, too long for the smallest window at every text size
+        Tabs.SelectedIndex = SettingsIndex;
+        SetTab(SettingsIndex, 4);
+        ToggleChanges(); // the change log is too long for every window
+        OpenGrid.ScrollBy(-100000);
         Application.DoEvents();
         var full = new ListView { View = View.Details, Size = new Size(200, 80) };
         full.Columns.Add("x");
@@ -237,7 +241,10 @@ partial class MainForm
         bool down = OpenGrid.AutoScrollPosition.Y < 0;
         OpenGrid.PerformLayout();
         check("Page Down moves the page, and it stays there", down && OpenGrid.AutoScrollPosition.Y < 0);
-        PageKey(Keys.PageUp);        Size = usual;
+        PageKey(Keys.PageUp);
+        ToggleChanges();
+        SetTab(SettingsIndex, 0);
+        Size = usual;
         Tabs.SelectedIndex = before;
         Application.DoEvents();
     }

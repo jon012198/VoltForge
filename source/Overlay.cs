@@ -170,7 +170,7 @@ partial class MainForm
 
     void TestOverlay(string dir, Action<string, bool> check)
     {
-        Tabs.SelectedTab = overlayTab;
+        Tabs.SelectedTab = overlayTab; SetTab(OverlayIndex, 0);
         var r = new Readings { GpuTemp = 88, GpuPower = 310, CpuTemp = 61, GpuMemoryTemp = 80 };
         List<string[]> l = OverlayLines(r, 34, new FpsNow { Average = 141.6f, Low = 97 });
         check("overlay shows what was picked: " + string.Join(", ", l.Select(x => x[0] + " " + x[1])), l.Count == 5 && l[0][1] == "142" && l[2][2] == "hot" && l[4][2] == "");

@@ -132,7 +132,7 @@ partial class MainForm
         Func<string, Label> name = delegate(string s) { Label n = Text_(s); n.Margin = new Padding(3, 8, 3, 3); return n; };
         Add(g, Row(name("CPU:"), stressCpuWay, name("Card:"), stressGpuWay), false);
         Control ways = LastRow(g);
-        Add(g, Row(name("Memory:"), stressShare, Btn("Change the heat limits", delegate { Tabs.SelectedIndex = SettingsIndex; }, false)), false);
+        Add(g, Row(name("Memory:"), stressShare, Btn("Change the heat limits", delegate { SetTab(SettingsIndex, 0); Tabs.SelectedIndex = SettingsIndex; }, false)), false);
         stressDeep = new[] { ways, LastRow(g) };
 
         stressStatus = Text_("");
