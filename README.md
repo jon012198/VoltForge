@@ -30,6 +30,8 @@ It was made on one PC: a Ryzen 7 9800X3D with an RTX 5080. AM4 has not been trie
 
 Download `VoltForge.zip` from [Releases](https://github.com/jon012198/VoltForge/releases), unpack all of it into one folder and open `VoltForge.exe`. Nothing is installed.
 
+**Warning:** Windows Defender currently flags and removes version 2.0. We believe this is a false alarm, but Microsoft has not confirmed that yet. Please wait for a cleared version, and do not turn Defender off for this.
+
 The app is not signed, so Windows may warn that it does not know it. CPU readings and the undervolt also need the free [PawnIO](https://pawnio.eu) driver. The app offers to get it and asks first.
 
 ## Before you tune
@@ -42,7 +44,7 @@ No account and no tracking. Your readings and logs stay on your PC. The app goes
 
 ## Build it
 
-Run `source/build.ps1` in PowerShell. It uses the C# compiler that comes with Windows and needs nothing else.
+Run `source/build.ps1` in PowerShell. It uses the C# compiler that comes with Windows and needs nothing else. GitHub also builds every change by itself, see the Actions page.
 
 ## License
 
