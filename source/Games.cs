@@ -713,12 +713,12 @@ partial class MainForm
         {
             bool mine;
             const uint sync = 0x00A879CF, mode = 0x1057EB71;
-            nv.Create("VoltForge test", "C:\\x\\voltforge-test-game.exe");
-            check("driver: new game gets a profile", nv.ProfileOf("C:\\x\\voltforge-test-game.exe") == "VoltForge test");
-            nv.Set("VoltForge test", sync, 0x47814940);
-            bool set = nv.Get("VoltForge test", sync, out mine) == 0x47814940 && mine;
-            nv.Clear("VoltForge test", sync);
-            check("driver: set and cleared", set && nv.Get("VoltForge test", sync, out mine) == null);
+            nv.Create(App.Name + " test", "C:\\x\\voltforge-test-game.exe");
+            check("driver: new game gets a profile", nv.ProfileOf("C:\\x\\voltforge-test-game.exe") == App.Name + " test");
+            nv.Set(App.Name + " test", sync, 0x47814940);
+            bool set = nv.Get(App.Name + " test", sync, out mine) == 0x47814940 && mine;
+            nv.Clear(App.Name + " test", sync);
+            check("driver: set and cleared", set && nv.Get(App.Name + " test", sync, out mine) == null);
             uint? was = nv.Get("", mode, out mine);
             nv.Set("", mode, 4);
             bool all = nv.Get("", mode, out mine) == 4;
@@ -727,13 +727,13 @@ partial class MainForm
             foreach (DriverSetting d in DriverSetting.All(fast))
                 foreach (Choice_ c in d.Choices)
                 {
-                    for (int i = 0; i < d.Ids.Length; i++) nv.Set("VoltForge test", d.Ids[i], c.Values[i]);
-                    if (!d.Ids.Select(id => nv.Get("VoltForge test", id, out mine) ?? 77).SequenceEqual(c.Values)) check("driver keeps " + d.Name + " " + c.Text, false);
+                    for (int i = 0; i < d.Ids.Length; i++) nv.Set(App.Name + " test", d.Ids[i], c.Values[i]);
+                    if (!d.Ids.Select(id => nv.Get(App.Name + " test", id, out mine) ?? 77).SequenceEqual(c.Values)) check("driver keeps " + d.Name + " " + c.Text, false);
                 }
             bool gone = true;
-            foreach (DriverSetting d in every_) foreach (uint id in d.Ids) { nv.Clear("VoltForge test", id); gone &= nv.Get("VoltForge test", id, out mine) == null; }
+            foreach (DriverSetting d in every_) foreach (uint id in d.Ids) { nv.Clear(App.Name + " test", id); gone &= nv.Get(App.Name + " test", id, out mine) == null; }
             check("driver: every setting can be taken back", gone);
-            nv.Drop("VoltForge test");
+            nv.Drop(App.Name + " test");
         }
         using (var nv = new NvProfiles()) check("driver: nothing was saved by the test", nv.ProfileOf("C:\\x\\voltforge-test-game.exe") == "");
     }

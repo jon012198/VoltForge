@@ -138,6 +138,7 @@ partial class MainForm
         readonly Thread thread;
         volatile bool stop;
         public int Seen; // percent of the window the camera reaches
+        public string Where = ""; // which pictures, and the part of the window that differs from the new look
 
         public Film(MainForm f) { area = f.ClientRectangle; window = f.Handle; curtain = f.curtain; thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; thread.Start(); }
 
@@ -174,7 +175,14 @@ partial class MainForm
             thread.Join(3000);
             int[] first = shots[0], last = shots[shots.Count - 1];
             Seen = last.Count(c => (c & 0xFFFFFF) != 0xFFFFFF) * 100 / last.Length;
-            return new[] { shots.Where((s, i) => !covered[i] && !Same(s, first) && !Same(s, last)).Count(), shots.Count, Same(first, last) ? 0 : 1 };
+            int[] odd = Enumerable.Range(0, shots.Count).Where(i => !covered[i] && !Same(shots[i], first) && !Same(shots[i], last)).ToArray();
+            if (odd.Length > 0)
+            {
+                int w = area.Width / Step;
+                int[] off = Enumerable.Range(0, last.Length).Where(i => shots[odd[0]][i] != last[i]).ToArray(), shown = Enumerable.Range(0, shots.Count).Where(i => covered[i]).ToArray();
+                Where = " (picture " + odd[0] + " to " + odd[odd.Length - 1] + " of " + shots.Count + ", covered " + (shown.Length == 0 ? "never" : shown[0] + " to " + shown[shown.Length - 1]) + ", " + off.Length * 100 / last.Length + "% differs at " + new Rectangle(off.Min(i => i % w) * Step, off[0] / w * Step, (off.Max(i => i % w) - off.Min(i => i % w) + 1) * Step, (off[off.Length - 1] / w - off[0] / w + 1) * Step) + ")";
+            }
+            return new[] { odd.Length, shots.Count, Same(first, last) ? 0 : 1 };
         }
     }
 
@@ -243,7 +251,7 @@ partial class MainForm
                 int[] r = film.End();
                 least = Math.Min(least, film.Seen);
                 between += r[0]; seen += r[1]; changed += r[2];
-                if (r[0] > 0) bad.Add(m.Key + " " + r[0]);
+                if (r[0] > 0) bad.Add(m.Key + " " + r[0] + film.Where);
             }
             worst = Math.Max(worst, longest);
             string said = between + " half-drawn pictures of " + seen + ", " + changed + " of " + moves.Count + " changes seen, longest " + longest + " ms: " + string.Join(", ", bad) + ". Times: " + string.Join(", ", times);

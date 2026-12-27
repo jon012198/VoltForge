@@ -25,7 +25,7 @@ class OverlayWindow : Form
         BackColor = Color.FromArgb(16, 14, 28);
         Opacity = 0.82;
         DoubleBuffered = true;
-        Text = "VoltForge overlay";
+        Text = App.Name + " overlay";
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }

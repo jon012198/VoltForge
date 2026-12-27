@@ -516,11 +516,13 @@ partial class MainForm
 
     void MarkNav()
     {
+        bool moved = false;
         foreach (NavButton b in nav)
         {
             bool on = b.Name == Tabs.SelectedIndex.ToString();
-            if (b.Selected != on) { b.Selected = on; b.Invalidate(); }
+            if (b.Selected != on) { b.Selected = on; b.Invalidate(); moved = true; }
         }
+        if (moved && themeButton != null && themeButton.Parent != null) themeButton.Parent.Invalidate(true); // the small buttons below the menu wear the color of the page
     }
 
     // The things worth doing, most important first. Everything is worked out from this PC, nothing is fixed text.
@@ -554,7 +556,7 @@ partial class MainForm
         if (wifi || blue)
             f.Add(new Finding { Key = KeyOf("network", wifi, blue), Level = State.Hot, Title = (wifi && blue ? "Wi-Fi and Bluetooth do" : wifi ? "Wi-Fi does" : "Bluetooth does") + " not work: the driver is missing or failed", Why = "The app can get the right one from Microsoft. It shows the name and size and asks before it downloads.", Button = "Get the driver", Do = delegate { Tabs.SelectedTab = devicesTab; GetDrivers(); } });
         if (newApp != null)
-            f.Add(new Finding { Key = KeyOf("app", newApp.Version), Level = State.Good, Title = "VoltForge " + newApp.Version + " is out", Why = "See what is new. It asks before it downloads.", Button = "See", Do = InstallApp });
+            f.Add(new Finding { Key = KeyOf("app", newApp.Version), Level = State.Good, Title = App.Name + " " + newApp.Version + " is out", Why = "See what is new. It asks before it downloads.", Button = "See", Do = InstallApp });
         if (Pc.Amd && Pawn.Missing)
             f.Add(new Finding { Key = "pawn", Level = State.Warm, Title = "The app cannot read your CPU yet", Why = "Temperatures and the undervolt need the free PawnIO driver. The app shows its name and size and asks first.", Button = "Get the driver", Do = delegate { GetPawn("--temps"); } });
         if (crashes.Count > 0 && !fresh) crashed(); // days without a new one, so what is broken now comes first

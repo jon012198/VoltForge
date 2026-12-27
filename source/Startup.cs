@@ -45,7 +45,7 @@ class StartItem
 
 static class Startup
 {
-    public const string Own = "VoltForge", OldOwn = "BIOS Companion", OtherOwn = "RigPilot"; // the app's names up to 1.6 and in 1.7
+    public const string Own = App.Name;
     const string Windows = "Software\\Microsoft\\Windows\\CurrentVersion\\", Marks = Windows + "Explorer\\StartupApproved\\";
     public const string RunKey = Windows + "Run";
 
@@ -131,7 +131,7 @@ static class Startup
     // An entry under the old name would start the old program. Its choice moves to the new name.
     public static void TakeOver(string run, string marks)
     {
-        StartItem[] old = FromRegistry(false, run, marks).Where(x => x.Name == OldOwn || x.Name == OtherOwn).ToArray();
+        StartItem[] old = FromRegistry(false, run, marks).Where(x => App.OldNames.Contains(x.Name)).ToArray();
         if (old.Length == 0) return;
         using (RegistryKey root = Root(false))
         using (RegistryKey k = root.CreateSubKey(run))
@@ -233,7 +233,7 @@ partial class MainForm
     // Uses its own registry key, never the real list.
     static void TestStartup(Action<string, bool> check)
     {
-        string key = "Software\\VoltForgeTest" + Process.GetCurrentProcess().Id;
+        string key = "Software\\" + App.Name + "Test" + Process.GetCurrentProcess().Id;
         try
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(key + "\\Run"))
@@ -243,9 +243,9 @@ partial class MainForm
             }
             Func<string, StartItem> find = n => Startup.FromRegistry(false, key + "\\Run", key + "\\Marks").First(x => x.Name == n);
             check("startup apps are on without a mark", find("Real").On && !find("Real").Missing && find("Gone").Missing);
-            Registry.SetValue("HKEY_CURRENT_USER\\" + key + "\\Run", Startup.OldOwn, "\"C:\\Old\\BiosCompanion.exe\" --tray");
+            Registry.SetValue("HKEY_CURRENT_USER\\" + key + "\\Run", App.OldNames[1], "\"C:\\Old\\old.exe\" --tray");
             Startup.TakeOver(key + "\\Run", key + "\\Marks");
-            check("starting with Windows moves to the new name", find(Startup.Own).On && find(Startup.Own).Target == Application.ExecutablePath && !Startup.FromRegistry(false, key + "\\Run", key + "\\Marks").Any(x => x.Name == Startup.OldOwn));
+            check("starting with Windows moves to the new name", find(Startup.Own).On && find(Startup.Own).Target == Application.ExecutablePath && !Startup.FromRegistry(false, key + "\\Run", key + "\\Marks").Any(x => x.Name == App.OldNames[1]));
             Startup.Set(find("Real"), false);
             byte[] raw;
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(key + "\\Marks")) raw = (byte[])k.GetValue("Real");

@@ -200,7 +200,7 @@ static class Foreground
     struct Box { public int L, T, R, B; }
 
     // Programs that fill the screen without being a game. Their window titles are never read.
-    static readonly string[] NotGames = { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "vlc", "mpc-hc64", "mpv", "powerpnt", "lockapp", "logonui", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "sharex", "obs64", "discord", "mstsc", "bioscompanion", "voltforge" };
+    static readonly string[] NotGames = { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "vlc", "mpc-hc64", "mpv", "powerpnt", "lockapp", "logonui", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "sharex", "obs64", "discord", "mstsc" };
 
     public static int Id;             // the process and the screen of the game that was found last
     public static Rectangle Screen_;
@@ -217,7 +217,7 @@ static class Foreground
         GetWindowThreadProcessId(w, out id);
         string process;
         try { using (Process p = Process.GetProcessById((int)id)) process = p.ProcessName; } catch (Exception) { return null; }
-        if (NotGames.Contains(process.ToLowerInvariant())) return null;
+        if (App.IsOurs(process) || NotGames.Contains(process.ToLowerInvariant())) return null;
         Id = (int)id; Screen_ = s;
         var title = new StringBuilder(200);
         GetWindowTextW(w, title, title.Capacity);

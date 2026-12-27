@@ -301,7 +301,7 @@ partial class MainForm
 
     async void InstallFromCatalog(string[] ids, Label status)
     {
-        string temp = Path.Combine(Path.GetTempPath(), "VoltForge-" + Guid.NewGuid().ToString("N"));
+        string temp = Path.Combine(Path.GetTempPath(), App.Name + "-" + Guid.NewGuid().ToString("N"));
         foreach (Button b in driverButtons) b.Enabled = false;
         bool handedOver = false;
         try
@@ -331,7 +331,7 @@ partial class MainForm
     // Windows asks for permission once, for this one job; the app itself keeps running without it.
     async void DriverJob(string kind, string what, Label status, string temp)
     {
-        string result = Path.Combine(Path.GetTempPath(), "VoltForge-" + Guid.NewGuid().ToString("N") + ".txt");
+        string result = Path.Combine(Path.GetTempPath(), App.Name + "-" + Guid.NewGuid().ToString("N") + ".txt");
         foreach (Button b in driverButtons) b.Enabled = false;
         string message;
         try

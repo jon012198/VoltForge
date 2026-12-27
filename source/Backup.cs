@@ -17,7 +17,7 @@ using System.Windows.Forms;
 
 static class AppBackup
 {
-    const string Mark = "VoltForge backup.txt", OldMark = "BIOS Companion backup.txt", OtherMark = "RigPilot backup.txt"; // the app's names up to 1.6 and in 1.7
+    const string Mark = " backup.txt"; // after the name of the app
     const long Biggest = 64L * 1024 * 1024, BiggestAll = 512L * 1024 * 1024;
     // Files that describe this one Windows installation, such as undo lists and window places, stay out.
     static readonly string[] Files = { "settings.txt", "heat-alerts.txt", "text-size.txt", "color.txt", "water-sensor.txt", "my-bios-settings.txt", "gpu-saved.txt", "fans.txt", "games.txt", "history.txt", "stress.txt", "before-after.txt" };
@@ -41,7 +41,7 @@ static class AppBackup
             using (var s = new FileStream(part, FileMode.Create))
             using (var z = new ZipArchive(s, ZipArchiveMode.Create))
             {
-                using (var w = new StreamWriter(z.CreateEntry(Mark).Open())) w.Write("Made by VoltForge on " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + ".\r\nTo use it: open the app, Settings, Restore.\r\n");
+                using (var w = new StreamWriter(z.CreateEntry(App.Name + Mark).Open())) w.Write("Made by " + App.Name + " on " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + ".\r\nTo use it: open the app, Settings, Restore.\r\n");
                 if (Directory.Exists(from))
                     foreach (string f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
                     {
@@ -71,7 +71,7 @@ static class AppBackup
             using (ZipArchive z = ZipFile.OpenRead(file))
                 foreach (ZipArchiveEntry e in z.Entries)
                 {
-                    if (e.FullName == Mark || e.FullName == OldMark || e.FullName == OtherMark) { ours = true; continue; }
+                    if (App.AllNames.Any(n => e.FullName == n + Mark)) { ours = true; continue; }
                     string name = Allowed(e.FullName);
                     if (name == null) continue;
                     total += e.Length;
@@ -131,7 +131,7 @@ partial class MainForm
     void BackUpApp()
     {
         if (notesDirty) SaveNotes();
-        using (var d = new SaveFileDialog { Title = "Save the backup, best on a USB stick or another drive", Filter = "ZIP file|*.zip", FileName = "VoltForge backup " + DateTime.Now.ToString("yyyy-MM-dd") + ".zip" })
+        using (var d = new SaveFileDialog { Title = "Save the backup, best on a USB stick or another drive", Filter = "ZIP file|*.zip", FileName = App.Name + " backup " + DateTime.Now.ToString("yyyy-MM-dd") + ".zip" })
         {
             if (d.ShowDialog(this) != DialogResult.OK) return;
             int n = AppBackup.Save(d.FileName, UserDir);
@@ -180,14 +180,12 @@ partial class MainForm
         using (ZipArchive z = ZipFile.Open(root + "\\other.zip", ZipArchiveMode.Create)) using (var w = new StreamWriter(z.CreateEntry("settings.txt").Open())) w.Write("x");
         check("other files are refused", says(root + "\\broken.zip").Contains("damaged") && says(root + "\\other.zip").Contains("not made by"));
         string homes = Path.Combine(dir, "homes"); Directory.CreateDirectory(homes);
-        bool fresh = HomeIn(homes) == Path.Combine(homes, "VoltForge"); Directory.CreateDirectory(Path.Combine(homes, "BIOS Companion"));
-        check("the folder from before the new name goes on being used", fresh && HomeIn(homes) == Path.Combine(homes, "BIOS Companion"));
         string oldZip = Path.Combine(homes, "old.zip");
-        using (ZipArchive z = ZipFile.Open(oldZip, ZipArchiveMode.Create)) z.CreateEntry("BIOS Companion backup.txt");
+        using (ZipArchive z = ZipFile.Open(oldZip, ZipArchiveMode.Create)) z.CreateEntry(App.OldNames[1] + " backup.txt");
         string said = "";
         try { AppBackup.Load(oldZip); } catch (Exception ex) { said = ex.Message; }
         check("a backup from before the new name is recognised: " + said, said == "");
-        check("OneDrive folders recognised", InCloud("C:\\Users\\a\\OneDrive\\Documents\\VoltForge", new string[0]) && InCloud("D:\\Cloud\\Documents\\x", new[] { null, "D:\\Cloud" }) && !InCloud("C:\\Users\\a\\Documents\\x", new[] { "C:\\Users\\a\\OneDrive", "" }) && !InCloud("D:\\Cloudy\\x", new[] { "D:\\Cloud" }));
+        check("OneDrive folders recognised", InCloud("C:\\Users\\a\\OneDrive\\Documents\\" + App.Name, new string[0]) && InCloud("D:\\Cloud\\Documents\\x", new[] { null, "D:\\Cloud" }) && !InCloud("C:\\Users\\a\\Documents\\x", new[] { "C:\\Users\\a\\OneDrive", "" }) && !InCloud("D:\\Cloudy\\x", new[] { "D:\\Cloud" }));
         put(root + "\\old\\2026-01-01.csv", "1"); put(root + "\\old\\2026-01-02.csv", "2"); put(root + "\\old\\mine.csv", "3"); put(root + "\\new\\2026-01-02.csv", "kept");
         MoveLog(root + "\\old", root + "\\new");
         check("log moved, nothing overwritten", File.ReadAllText(root + "\\new\\2026-01-01.csv") == "1" && File.ReadAllText(root + "\\new\\2026-01-02.csv") == "kept" && File.Exists(root + "\\old\\2026-01-02.csv") && File.Exists(root + "\\old\\mine.csv") && !File.Exists(root + "\\old\\2026-01-01.csv"));

@@ -96,7 +96,7 @@ partial class MainForm
         pawnBusy = true;
         Tabs.SelectedTab = page == "--undervolt" ? uvTab : page == "--fans" ? fansTab : tempsTab;
         tempsNote.Text = uvStatus.Text = "Getting PawnIO... Windows may ask for permission.";
-        string folder = Path.Combine(Path.GetTempPath(), "VoltForge-" + Guid.NewGuid().ToString("N")), bad = "";
+        string folder = Path.Combine(Path.GetTempPath(), App.Name + "-" + Guid.NewGuid().ToString("N")), bad = "";
         try
         {
             int code = await Task.Run(() => Pawn.Install(folder));

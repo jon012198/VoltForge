@@ -300,7 +300,7 @@ partial class MainForm
             }
         }) { IsBackground = true };
         for (int i = 0; i < Tabs.TabCount; i++) { Tabs.SelectedIndex = i; Application.DoEvents(); } // the first time builds the windows
-        if (Environment.GetEnvironmentVariable("VOLTFORGE_SPY") == "1") spy.Start();
+        if (App.Variable("SPY") == "1") spy.Start();
         var took = new List<string>();
         long worst = 0;
         for (int i = 0; i < Tabs.TabCount; i++)

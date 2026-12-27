@@ -272,9 +272,8 @@ partial class MainForm : Form
     Timer liveTimer = new Timer();
     bool liveBusy;
     Button themeButton;
-    static readonly string DataDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BiosCompanion");
-    static readonly string BackupFile = Path.Combine(DataDir, "boot-order-backup.txt");
+    static string DataDir { get { return Home(Environment.SpecialFolder.CommonApplicationData); } }
+    static string BackupFile { get { return Path.Combine(DataDir, "boot-order-backup.txt"); } }
 
     public TabControl Tabs = new ThemedTabs();
     ListView info = new ListView();
@@ -286,14 +285,17 @@ partial class MainForm : Form
     string biosSource;
     // Personal files live in Documents so they are easy to find, print or copy to a phone.
     // Another folder can be given for trying things out.
-    public static string UserDir = Environment.GetEnvironmentVariable("VOLTFORGE_DATA") ?? Home(Environment.SpecialFolder.MyDocuments);
+    public static string UserDir = App.Variable("DATA") ?? Home(Environment.SpecialFolder.MyDocuments);
     static string FolderName { get { return Path.GetFileName(UserDir); } }
 
-    // The app was called BIOS Companion up to 1.6 and RigPilot in 1.7. Who has such a folder keeps it, with everything in it.
-    static string Home(Environment.SpecialFolder where) { return HomeIn(Environment.GetFolderPath(where)); }
-    static string HomeIn(string folder)
+    static string Home(Environment.SpecialFolder where) { return App.FolderIn(Environment.GetFolderPath(where)); }
+
+    // Folders from before the app had this name. At the start, before anything in them is open.
+    static void RenameFolders()
     {
-        return new[] { "VoltForge", "BIOS Companion", "RigPilot" }.Select(n => Path.Combine(folder, n)).FirstOrDefault(Directory.Exists) ?? Path.Combine(folder, "VoltForge");
+        if (App.Variable("DATA") != null) return;
+        foreach (var x in new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.CommonApplicationData }) App.RenameIn(Environment.GetFolderPath(x));
+        UserDir = App.RenameIn(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
     }
     // The one board whose newest BIOS and sensor names are known exactly. Others get the general version.
     public const string MyBoard = "X870 AORUS ELITE WIFI7 ICE";
@@ -312,7 +314,7 @@ partial class MainForm : Form
     public MainForm()
     {
         Trail("building");
-        Text = "VoltForge" + (Sys.IsAdmin() ? " (Administrator)" : "");
+        Text = App.Name + (Sys.IsAdmin() ? " (Administrator)" : "");
         Font = Ui.F("Segoe UI", 10f);
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -688,7 +690,7 @@ partial class MainForm : Form
 
     void CopyReport()
     {
-        var sb = new StringBuilder("VoltForge " + About.Version + " report " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + Environment.NewLine);
+        var sb = new StringBuilder(App.Name + " " + About.Version + " report " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + Environment.NewLine);
         foreach (ListViewItem i in info.Items)
             sb.AppendLine(i.Text + ": " + i.SubItems[1].Text + (i.SubItems[2].Text == "" ? "" : "  (" + i.SubItems[2].Text + ")"));
         sb.AppendLine("Devices with problems:" + (devices.Items.Count == 0 ? " none" : ""));
@@ -1298,6 +1300,7 @@ partial class MainForm : Form
         Application.SetCompatibleTextRenderingDefault(false);
         CatchAll();
         if (!OneCopy.Claim(args.Length > 0 && !args.Contains("--tray"))) { if (!args.Contains("--tray")) OneCopy.ShowOther(); return 0; }
+        RenameFolders();
         Startup.TakeOver();
         AppUpdate.Clean(Application.StartupPath);
         var f = new MainForm();
@@ -1363,6 +1366,7 @@ partial class MainForm : Form
             check("older file questioned", Doubts("x870.zip", "X870.F8", "F9") != "");
             check("changes spotted", Compare(new[] { "A=1", "B=2", "C=Unknown" }, new[] { "A=1", "B=3", "C=4" }).SequenceEqual(new[] { "B: 2 -> 3" }));
             UserDir = Path.Combine(dir, "user");
+            App.Test(dir, check);
             TestBrain(check);
             TestGpu(check);
             TestAm4(check);
@@ -1510,7 +1514,7 @@ partial class MainForm : Form
                 if (only == "4")
                 {
                     f.Tabs.SelectedIndex = 8; f.GpuOpen(); var sw = Stopwatch.StartNew(); while ((f.gpuLast == null || f.gpuReading) && sw.ElapsedMilliseconds < 5000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
-                    int seed; if (!int.TryParse(Environment.GetEnvironmentVariable("VOLTFORGE_SEED"), out seed)) seed = 0;
+                    int seed; if (!int.TryParse(App.Variable("SEED"), out seed)) seed = 0;
                     f.TestRandom(dir, Ui.Percent + seed, 22, check); // another seed tries other things
                     return Finish(dir, log, all);
                 }

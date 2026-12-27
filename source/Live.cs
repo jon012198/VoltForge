@@ -90,14 +90,14 @@ static class AppMark
 
 class Logo : Card
 {
-    public Logo() { Height = Ui.S(44); Margin = new Padding(8, 12, 8, 0); AccessibleName = "VoltForge"; AccessibleRole = AccessibleRole.StaticText; }
+    public Logo() { Height = Ui.S(44); Margin = new Padding(8, 12, 8, 0); AccessibleName = App.Name; AccessibleRole = AccessibleRole.StaticText; }
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
         int s = Ui.S(34);
         AppMark.Draw(e.Graphics, new Rectangle(Ui.S(4), (Height - s) / 2, s, s));
         int x = Ui.S(46);
-        TextRenderer.DrawText(e.Graphics, "VoltForge", Ui.F("Segoe UI Semibold", 11f), new Rectangle(x, Ui.S(2), Width - x, Ui.S(21)), Theme.Text, Plain);
+        TextRenderer.DrawText(e.Graphics, App.Name, Ui.F("Segoe UI Semibold", 11f), new Rectangle(x, Ui.S(2), Width - x, Ui.S(21)), Theme.Text, Plain);
         TextRenderer.DrawText(e.Graphics, "All in one for your PC", Ui.F("Segoe UI", 9f), new Rectangle(x, Ui.S(22), Width - x, Ui.S(20)), Theme.Muted, Plain);
     }
 }

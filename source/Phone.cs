@@ -133,10 +133,10 @@ class PhoneServer : IDisposable
         return b.Append('"').ToString();
     }
 
-    const string Html = "<!DOCTYPE html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>VoltForge</title><style>" +
+    const string Html = "<!DOCTYPE html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + App.Name + "</title><style>" +
         "body{margin:0;background:#12101f;color:#f2f3fa;font:17px system-ui,sans-serif;padding:16px;max-width:560px;margin:auto}h1{font-size:22px;margin:4px 0 2px;color:#ff9a4d}#s{color:#a7adc9;margin:0 0 14px;font-size:15px}" +
         ".r{display:flex;justify-content:space-between;background:#1e1c30;border-radius:10px;padding:12px 14px;margin:7px 0}.r b{font-size:19px}.hot{background:#5a2430}</style>" +
-        "<h1>VoltForge</h1><p id='s'>Connecting...</p><div id='l'></div><script>" +
+        "<h1>" + App.Name + "</h1><p id='s'>Connecting...</p><div id='l'></div><script>" +
         "var s=document.getElementById('s'),l=document.getElementById('l');function go(){fetch('/@KEY@/data').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){s.textContent=d.say||'';l.textContent='';" +
         "d.rows.forEach(function(x){var r=document.createElement('div');r.className='r'+(x.hot?' hot':'');var n=document.createElement('span'),v=document.createElement('b');n.textContent=x.name;v.textContent=x.value;r.appendChild(n);r.appendChild(v);l.appendChild(r)})})" +
         ".catch(function(){s.textContent='No answer. Is the PC on and the app open?'}).then(function(){setTimeout(go,2000)})}go()</script></html>";
@@ -218,7 +218,7 @@ partial class MainForm
             return got;
         };
         string page = get(at), data = get(at + "/data");
-        check("the phone page opens: " + at.Substring(0, 21), page.Contains("<title>VoltForge") && !page.Contains("@KEY@"));
+        check("the phone page opens: " + at.Substring(0, 21), page.Contains("<title>" + App.Name) && !page.Contains("@KEY@"));
         check("it has the readings, too hot is marked", data.Contains("\"name\":\"GPU temperature\",\"value\":\"99 °C\",\"hot\":true") && data.Contains("CPU temperature"));
         string root = at.Substring(0, at.LastIndexOf('/'));
         check("without the secret part there is nothing", get(root + "/") == "404" && get(root + "/wrongkey/data") == "404" && get(at + "/../settings.txt") == "404");
@@ -229,7 +229,7 @@ partial class MainForm
         check("names cannot break the page", PhoneServer.Quote("a\"</script>\n") == "\"a\\u0022\\u003c/script>\\u000a\"");
         string old = Prefs.Word("phone-key");
         Prefs.Set("phone-key", PhoneServer.NewKey()); PhoneStop(); PhoneShow();
-        check("a new address replaces the old", old != Prefs.Word("phone-key") && Prefs.Word("phone-key").Length == 8 && get(phoneAddress.Text).Contains("VoltForge") && get(root + "/" + old) == "404");
+        check("a new address replaces the old", old != Prefs.Word("phone-key") && Prefs.Word("phone-key").Length == 8 && get(phoneAddress.Text).Contains(App.Name) && get(root + "/" + old) == "404");
         Prefs.Set("phone", false);
         PhoneShow();
         check("off is off", phone == null && phoneAddress.Text == "" && get(at) == "error");

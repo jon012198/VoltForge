@@ -29,8 +29,8 @@ class NewVersion
 
 static class AppUpdate
 {
-    public const string Home = "https://github.com/jon012198/VoltForge", Asset = "VoltForge.zip";
-    const string Latest = "https://api.github.com/repos/jon012198/VoltForge/releases/latest";
+    public const string Home = App.Page, Asset = App.Name + ".zip";
+    const string Latest = "https://api.github.com/repos/" + App.Owner + "/" + App.Name + "/releases/latest";
     const long Biggest = 64L * 1024 * 1024;
     const string OldEnd = ".before-update";
 
@@ -38,7 +38,7 @@ static class AppUpdate
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var w = new WebClient { Encoding = Encoding.UTF8 };
-        w.Headers[HttpRequestHeader.UserAgent] = "VoltForge"; // GitHub wants a name; nothing about the PC is sent
+        w.Headers[HttpRequestHeader.UserAgent] = App.Name; // GitHub wants a name; nothing about the PC is sent
         return w;
     }
 
@@ -101,14 +101,14 @@ static class AppUpdate
             {
                 string n = e.FullName.Replace('\\', '/');
                 if (n.EndsWith("/")) continue;
-                if (!Regex.IsMatch(n, "^VoltForge/(licenses/|source/)?[A-Za-z0-9][A-Za-z0-9 ._-]*$") || n.Contains("..") || n.EndsWith(".")) throw new Exception("The download holds a file that does not belong in it, so it was not used.");
+                if (!Regex.IsMatch(n, "^" + App.Name + "/(licenses/|source/)?[A-Za-z0-9][A-Za-z0-9 ._-]*$") || n.Contains("..") || n.EndsWith(".")) throw new Exception("The download holds a file that does not belong in it, so it was not used.");
                 total += e.Length;
                 if (e.Length > Biggest || total > Biggest) throw new Exception("The download is far too big, so it was not used.");
                 var m = new MemoryStream();
                 using (Stream s = e.Open()) s.CopyTo(m);
-                all[n.Substring(10).Replace('/', '\\')] = m.ToArray();
+                all[n.Substring(App.Name.Length + 1).Replace('/', '\\')] = m.ToArray();
             }
-        if (!all.ContainsKey("VoltForge.exe") || !all.ContainsKey("ZenStates-Core.dll")) throw new Exception("The download is not complete, so it was not used.");
+        if (!all.ContainsKey(App.Name + ".exe") || !all.ContainsKey("ZenStates-Core.dll")) throw new Exception("The download is not complete, so it was not used.");
         return all;
     }
 
@@ -121,7 +121,7 @@ static class AppUpdate
         {
             foreach (var f in files)
             {
-                string at = Path.Combine(folder, f.Key == "VoltForge.exe" ? exe : f.Key);
+                string at = Path.Combine(folder, f.Key.Equals(App.Exe, StringComparison.OrdinalIgnoreCase) ? exe : f.Key);
                 Directory.CreateDirectory(Path.GetDirectoryName(at));
                 if (File.Exists(at))
                 {
@@ -158,22 +158,22 @@ static class AppUpdate
     public static void Test(string dir, Action<string, bool> check)
     {
         string hash = new string('a', 64);
-        Func<string, string, string, string> json = (tag, url, digest) => "{\"tag_name\":\"" + tag + "\",\"body\":\"- One\",\"assets\":[{\"name\":\"other.txt\"},{\"name\":\"VoltForge.zip\",\"size\":100,\"digest\":\"" + digest + "\",\"browser_download_url\":\"" + url + "\"}]}";
-        NewVersion n = Parse(json("v99.5", Home + "/releases/download/v99.5/VoltForge.zip", "sha256:" + hash));
+        Func<string, string, string, string> json = (tag, url, digest) => "{\"tag_name\":\"" + tag + "\",\"body\":\"- One\",\"assets\":[{\"name\":\"other.txt\"},{\"name\":\"" + App.Name + ".zip\",\"size\":100,\"digest\":\"" + digest + "\",\"browser_download_url\":\"" + url + "\"}]}";
+        NewVersion n = Parse(json("v99.5", Home + "/releases/download/v99.5/" + App.Name + ".zip", "sha256:" + hash));
         check("a newer version is seen", Newer(n) && n.Version.ToString() == "99.5" && n.Notes == "- One" && !Newer(new NewVersion { Version = new Version(About.Version) }) && !Newer(null));
         Func<Action, bool> refuses = delegate(Action a) { try { a(); return false; } catch (Exception) { return true; } };
-        check("only this app's own page counts, with its fingerprint", refuses(() => Parse(json("v99.5", "https://example.com/VoltForge.zip", "sha256:" + hash))) && refuses(() => Parse(json("v99.5", Home + "/releases/download/v99.5/VoltForge.zip", ""))) && refuses(() => Parse("{}")) && refuses(() => Parse("<html>")));
+        check("only this app's own page counts, with its fingerprint", refuses(() => Parse(json("v99.5", "https://example.com/" + App.Name + ".zip", "sha256:" + hash))) && refuses(() => Parse(json("v99.5", Home + "/releases/download/v99.5/" + App.Name + ".zip", ""))) && refuses(() => Parse("{}")) && refuses(() => Parse("<html>")));
         Func<Dictionary<string, string>, byte[]> zip = delegate(Dictionary<string, string> f)
         {
             var m = new MemoryStream();
             using (var z = new ZipArchive(m, ZipArchiveMode.Create, true)) foreach (var x in f) using (var w = new StreamWriter(z.CreateEntry(x.Key).Open())) w.Write(x.Value);
             return m.ToArray();
         };
-        var good = new Dictionary<string, string> { { "VoltForge/VoltForge.exe", "new exe" }, { "VoltForge/ZenStates-Core.dll", "new dll" }, { "VoltForge/source/A.cs", "new" }, { "VoltForge/licenses/x.txt", "l" } };
+        var good = new Dictionary<string, string> { { App.Name + "/" + App.Exe, "new exe" }, { App.Name + "/ZenStates-Core.dll", "new dll" }, { App.Name + "/source/A.cs", "new" }, { App.Name + "/licenses/x.txt", "l" } };
         byte[] b = zip(good);
         n = new NewVersion { Size = b.Length, Sha = "00" };
         check("a changed download is refused", refuses(() => Genuine(b, n)));
-        check("files that do not belong are refused", new[] { "VoltForge/../evil.exe", "evil.exe", "VoltForge/source/../../x", "VoltForge/sub/x.dll" }.All(x => refuses(() => Open(zip(good.Concat(new Dictionary<string, string> { { x, "x" } }).ToDictionary(y => y.Key, y => y.Value))))) && refuses(() => Open(zip(new Dictionary<string, string> { { "VoltForge/VoltForge.exe", "x" } }))));
+        check("files that do not belong are refused", new[] { App.Name + "/../evil.exe", "evil.exe", App.Name + "/source/../../x", App.Name + "/sub/x.dll" }.All(x => refuses(() => Open(zip(good.Concat(new Dictionary<string, string> { { x, "x" } }).ToDictionary(y => y.Key, y => y.Value))))) && refuses(() => Open(zip(new Dictionary<string, string> { { App.Name + "/" + App.Name + ".exe", "x" } }))));
         string at = Path.Combine(dir, "update-" + DateTime.Now.Ticks);
         Directory.CreateDirectory(at);
         File.WriteAllText(Path.Combine(at, "Mine.exe"), "old exe"); File.WriteAllText(Path.Combine(at, "ZenStates-Core.dll"), "old dll"); File.WriteAllText(Path.Combine(at, "my file.txt"), "keep");
@@ -204,7 +204,7 @@ partial class MainForm
         Add(g, appStatus, false);
         appSelf = Btn("", delegate { Prefs.Set("app-check", !Prefs.On("app-check", true)); AppSelfShow(); }, false);
         Setting(g, "Look for new versions by itself", "Once a day. It only asks GitHub for the newest version number.", appSelf);
-        Setting(g, "Source code and licenses", "VoltForge is free software under the GNU GPL, version 3 or later. It comes without any warranty.", Row(Btn("GitHub page", delegate { Open(AppUpdate.Home); }, false), Btn("Licenses", delegate { string f = Path.Combine(Application.StartupPath, "licenses"); if (!Directory.Exists(f)) throw new Exception("The licenses folder is not beside the app. You can read them on the GitHub page."); Open(f); }, false)));
+        Setting(g, "Source code and licenses", App.Name + " is free software under the GNU GPL, version 3 or later. It comes without any warranty.", Row(Btn("GitHub page", delegate { Open(AppUpdate.Home); }, false), Btn("Licenses", delegate { string f = Path.Combine(Application.StartupPath, "licenses"); if (!Directory.Exists(f)) throw new Exception("The licenses folder is not beside the app. You can read them on the GitHub page."); Open(f); }, false)));
         var both = (FlowLayoutPanel)((TableLayoutPanel)LastRow(g)).GetControlFromPosition(1, 0);
         both.Dock = DockStyle.None;
         both.WrapContents = false;
@@ -258,7 +258,7 @@ partial class MainForm
         if (stressOn || uvBusy || gpuBusy || copying || pawnBusy) throw new Exception("Wait until the current job has finished, or stop it.");
         NewVersion n = newApp;
         string notes = n.Notes.Length > 900 ? n.Notes.Substring(0, 900) + "..." : n.Notes;
-        if (!Ask("Update to version " + n.Version + "?\n\n" + (notes == "" ? "" : notes + "\n\n") + "File: " + AppUpdate.Asset + ", " + (n.Size / 1048576.0).ToString("0.0") + " MB\nFrom: github.com/jon012198/VoltForge\n\nThe app closes and opens again. If it runs your fans, the BIOS takes over for a moment.")) return;
+        if (!Ask("Update to version " + n.Version + "?\n\n" + (notes == "" ? "" : notes + "\n\n") + "File: " + AppUpdate.Asset + ", " + (n.Size / 1048576.0).ToString("0.0") + " MB\nFrom: github.com/" + App.Owner + "/" + App.Name + "\n\nThe app closes and opens again. If it runs your fans, the BIOS takes over for a moment.")) return;
         appBusy = true;
         AppSay("Downloading...");
         try
@@ -278,7 +278,7 @@ partial class MainForm
         ShowNewApp(new NewVersion { Version = new Version(99, 1), Size = 1, Sha = "x", Url = "x" }, true);
         check("a new version shows on Overview and Settings", appButton.Text == "Update to 99.1" && Findings().Any(x => x.Title.Contains("99.1")));
         ShowNewApp(new NewVersion { Version = new Version(About.Version) }, true);
-        check("the newest version is said to be the newest", appStatus.Text.Contains("newest version, " + About.Version) && !Findings().Any(x => x.Title.Contains("VoltForge")));
+        check("the newest version is said to be the newest", appStatus.Text.Contains("newest version, " + About.Version) && !Findings().Any(x => x.Title.Contains(App.Name)));
         AppSay("");
         Tabs.SelectedIndex = 13; SetTab(13, 4); for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(10); }
         Shot(this, Path.Combine(dir, "about.png"));

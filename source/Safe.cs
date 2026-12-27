@@ -96,7 +96,7 @@ static class Disk
             if (waiting.Count == 0) { failing = default(DateTime); return ""; }
             if (told || DateTime.Now - failing < TimeSpan.FromSeconds(30)) return "";
             told = true;
-            return "Your choices cannot be saved: Windows does not let the app write to " + Path.GetDirectoryName(waiting.Keys.First()) + "\n\nThe app goes on and keeps trying. If you use Windows Security's ransomware protection, allow VoltForge.exe under Controlled folder access.";
+            return "Your choices cannot be saved: Windows does not let the app write to " + Path.GetDirectoryName(waiting.Keys.First()) + "\n\nThe app goes on and keeps trying. If you use Windows Security's ransomware protection, allow " + App.Name + ".exe under Controlled folder access.";
         }
     }
 

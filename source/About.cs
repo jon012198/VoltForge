@@ -10,9 +10,9 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("VoltForge")]
-[assembly: AssemblyProduct("VoltForge")]
-[assembly: AssemblyDescription("Tunes and watches a Windows gaming PC. Open source: https://github.com/jon012198/VoltForge")]
+[assembly: AssemblyTitle(App.Name)]
+[assembly: AssemblyProduct(App.Name)]
+[assembly: AssemblyDescription("Tunes and watches a Windows gaming PC. Open source: https://github.com/" + App.Owner + "/" + App.Name)]
 [assembly: AssemblyCompany("jon012198 and contributors")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 jon012198 and contributors. GNU GPL, version 3 or later.")]
 [assembly: AssemblyVersion(About.Version + ".0.0")]
@@ -28,10 +28,16 @@ class Release
 // For every update: raise Version and add a Release on top. The self-test fails when the two do not match.
 static class About
 {
-    public const string Version = "2.2";
+    public const string Version = "2.3";
 
     public static readonly Release[] Log =
     {
+        new Release { Version = "2.3", Day = "2026-12-26", Changes = new[]
+        {
+            "The app's old names are gone. Folders that still had one, such as the one in Documents, get the new name at the next start, with everything in them.",
+            "The name now comes from one place in the source code, so it is the same everywhere.",
+            "The small buttons at the bottom left now take the color of the page at once. Sometimes they kept the one from the page before."
+        } },
         new Release { Version = "2.2", Day = "2026-12-26", Changes = new[]
         {
             "Pages, tabs and Easy or Advanced now change in one step, without parts drawing one by one. The window opens the same way.",
@@ -52,7 +58,7 @@ static class About
             "Auto tune, on CPU undervolt: finds a level for each core by itself and goes on after a crash.",
             "Phone page: your readings on any phone on your own Wi-Fi. Off until you turn it on, and only to look at.",
             "Updates inside the app, from its own page on GitHub. It asks before it downloads.",
-            "VoltForge is now free software with its source code on GitHub. The licenses of the parts it uses come with it.",
+            App.Name + " is now free software with its source code on GitHub. The licenses of the parts it uses come with it.",
             "The readings log is twice as fast while a game runs, so there is more to see after a crash."
         } },
         new Release { Version = "1.9", Day = "2026-12-26", Changes = new[]
@@ -61,7 +67,7 @@ static class About
         } },
         new Release { Version = "1.8", Day = "2026-12-26", Changes = new[]
         {
-            "A better name: RigPilot is now VoltForge. Your settings, notes, recordings and backups stay as they are.",
+            "A better name for the app: " + App.Name + ". Your settings, notes, recordings and backups stay as they are.",
             "New page: Stress test. It works the CPU, the memory, the graphics card or the graphics memory as hard as it can and checks every answer.",
             "A failed CPU test names the core. A failed test also says what to try next, and an undervolt from this app is taken off.",
             "It stops by itself when something gets too hot, when a pin of the GPU power cable carries too much, or when the pump stops.",
@@ -70,7 +76,7 @@ static class About
         } },
         new Release { Version = "1.7", Day = "2026-12-26", Changes = new[]
         {
-            "A new name: BIOS Companion is now RigPilot. Your settings, notes, recordings and backups stay as they are.",
+            "A new name for the app. Your settings, notes, recordings and backups stay as they are.",
             "Easy and Advanced at the top right of ten pages. Easy shows what you need most, Advanced shows everything. Customize switches all pages at once.",
             "A search box above every page finds pages, buttons, settings and readings. Ctrl+F jumps to it.",
             "Overview, advanced: memory sticks, Windows, uptime, graphics driver and network.",
@@ -153,7 +159,7 @@ partial class MainForm
     {
         Add(g, Heading("About"), false);
         aboutButton = Btn("What's new", ToggleChanges, false);
-        Setting(g, "VoltForge " + About.Version, "Updated " + About.Log[0].Date + ".", aboutButton);
+        Setting(g, App.Name + " " + About.Version, "Updated " + About.Log[0].Date + ".", aboutButton);
         UpdatePart(g);
         aboutLog = Text_(About.Text(About.Log));
         aboutLog.Margin = new Padding(15, 4, 9, 12);

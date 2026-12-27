@@ -652,7 +652,7 @@ partial class MainForm
     // Everything in one text file, to read later or to send to someone who helps. The user's name is left out of paths.
     string Report()
     {
-        var s = new StringBuilder("VoltForge " + About.Version + " problem report, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\r\n\r\nTHIS PC\r\n");
+        var s = new StringBuilder(App.Name + " " + About.Version + " problem report, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\r\n\r\nTHIS PC\r\n");
         foreach (ListViewItem i in info.Items) s.Append(i.Text + ": " + i.SubItems[1].Text + "\r\n");
         s.Append("\r\n" + problemStatus.Text + "\r\n");
         foreach (Problem p in problems.Where(x => !x.Minor))

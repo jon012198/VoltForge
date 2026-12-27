@@ -60,23 +60,37 @@ static class OneCopy
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilterEx(IntPtr w, uint m, uint action, IntPtr info);
-    public static readonly int ShowMessage = (int)RegisterWindowMessageW("BiosCompanion.Show");
-    static Mutex mine;
+    public static readonly int ShowMessage = (int)RegisterWindowMessageW(App.Name + ".Show");
+    static readonly List<Mutex> mine = new List<Mutex>();
 
     // Waits a little when the old window is still closing, for example after Unlock.
     public static bool Claim(bool wait)
     {
-        try
+        foreach (string n in App.AllNames) // the old names too: an earlier version may still be open
         {
-            mine = new Mutex(false, "BiosCompanion.OneCopy");
-            try { return mine.WaitOne(wait ? 8000 : 0); }
-            catch (AbandonedMutexException) { return true; }
+            Mutex m = null;
+            bool got = false;
+            try
+            {
+                m = new Mutex(false, n + ".OneCopy");
+                try { got = m.WaitOne(wait ? 8000 : 0); }
+                catch (AbandonedMutexException) { got = true; }
+            }
+            catch (UnauthorizedAccessException) { } // the other copy runs as administrator
+            if (got) { mine.Add(m); continue; }
+            if (m != null) m.Dispose();
+            Release();
+            return false;
         }
-        catch (UnauthorizedAccessException) { return false; } // the other copy runs as administrator
+        return true;
     }
 
-    public static void Release() { if (mine != null) { mine.ReleaseMutex(); mine.Dispose(); mine = null; } }
-    public static void ShowOther() { AllowSetForegroundWindow(-1); PostMessage((IntPtr)0xFFFF, (uint)ShowMessage, IntPtr.Zero, IntPtr.Zero); }
+    public static void Release() { foreach (Mutex m in mine) { m.ReleaseMutex(); m.Dispose(); } mine.Clear(); }
+    public static void ShowOther()
+    {
+        AllowSetForegroundWindow(-1);
+        foreach (string n in App.AllNames) PostMessage((IntPtr)0xFFFF, RegisterWindowMessageW(n + ".Show"), IntPtr.Zero, IntPtr.Zero);
+    }
     public static void Listen(IntPtr w) { ChangeWindowMessageFilterEx(w, (uint)ShowMessage, 1, IntPtr.Zero); } // lets a normal start reach an administrator window
 }
 
@@ -243,7 +257,7 @@ partial class MainForm
     NotifyIcon Tray()
     {
         if (tray != null) return tray;
-        tray = new NotifyIcon { Icon = AppMark.Icon, Text = "VoltForge" };
+        tray = new NotifyIcon { Icon = AppMark.Icon, Text = App.Name };
         var menu = new ContextMenuStrip { Renderer = new ToolStripProfessionalRenderer(new DarkMenu()), BackColor = Theme.Field, ForeColor = Theme.Text, ShowImageMargin = false, Font = Ui.F("Segoe UI", 9f) };
         menu.Items.Add("Open", null, delegate { ComeBack(null); });
         menu.Items.Add("Temps and power", null, delegate { ComeBack(tempsTab); });

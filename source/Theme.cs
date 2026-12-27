@@ -345,7 +345,7 @@ class Dialog : Form
 {
     public Dialog(string message, bool question)
     {
-        Text = "VoltForge";
+        Text = App.Name;
         Font = Ui.F("Segoe UI", 10f);
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;

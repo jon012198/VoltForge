@@ -613,7 +613,7 @@ partial class MainForm
         TuneTick(r);
         if (phone != null) phone.Data = PhoneData(r);
         Record(r, water);
-        if (tray != null && tray.Visible) tray.Text = "VoltForge" + (r.GpuTemp == null ? "" : "\nGPU " + Degrees(r.GpuTemp)) + (r.CpuTemp == null ? "" : "   CPU " + Degrees(r.CpuTemp)) + (water == null ? "" : "   Water " + Degrees(water));
+        if (tray != null && tray.Visible) tray.Text = App.Name + (r.GpuTemp == null ? "" : "\nGPU " + Degrees(r.GpuTemp)) + (r.CpuTemp == null ? "" : "   CPU " + Degrees(r.CpuTemp)) + (water == null ? "" : "   Water " + Degrees(water));
         tempsPins.Visible = r.HasPins;
         if (r.HasPins) tempsPins.Set(r.Pins);
         if (r.HasPins && tempsPins.Now == State.Hot) hot.Insert(0, "GPU power cable");

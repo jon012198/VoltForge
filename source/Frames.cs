@@ -24,7 +24,7 @@ static class Frames
     [DllImport("advapi32.dll")] static extern int CloseTrace(ulong log);
     delegate void OnRecord(IntPtr record);
 
-    const string Name = "VoltForge-Frames";
+    const string Name = App.Name + "-Frames";
     const int PropSize = 120, LogSize = 448, Kept = 30; // seconds of frames
     static Guid Dxgi = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9"), D3D9 = new Guid("783ACA0A-790E-4D7F-8451-AA850511C6B9"), Kernel = new Guid("802EC45A-1E99-4B83-9920-87C98277BA9D");
     static readonly object gate = new object();
