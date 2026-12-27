@@ -2,6 +2,7 @@ VOLTFORGE
 
 START
 1. Unpack the whole ZIP into a folder. Keep VoltForge.exe and ZenStates-Core.dll together.
+   In a OneDrive folder, which Documents and Desktop often are, the app offers to move itself out when you open it.
 2. Open VoltForge.exe. Windows may warn that it does not know the app, because it is home-made and not signed.
    Only go on if you got it straight from someone you trust.
 3. It needs 64-bit Windows 10 or 11. Nothing is installed.
