@@ -142,11 +142,11 @@ static class Startup
     }
     public static void TakeOver() { try { TakeOver(RunKey, Marks + "Run"); } catch (Exception) { } } // not worth keeping the app from starting
 
-    public static void SetOwn(bool on)
+    public static void SetOwn(bool on, string exe = null)
     {
         using (RegistryKey root = Root(false))
         using (RegistryKey k = root.CreateSubKey(RunKey))
-            if (on) k.SetValue(Own, "\"" + Application.ExecutablePath + "\" --tray"); else k.DeleteValue(Own, false);
+            if (on) k.SetValue(Own, "\"" + (exe ?? Application.ExecutablePath) + "\" --tray"); else k.DeleteValue(Own, false);
         if (on) Set(new StartItem { Name = Own, Approved = Marks + "Run" }, true);
     }
 }

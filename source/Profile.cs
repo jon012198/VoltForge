@@ -140,7 +140,7 @@ partial class MainForm
             BiosProfile.Backup(d.FileName, biosVersion);
         }
         ListProfiles();
-        profileStatus.Text = "Backed up and checked. It is in Documents\\" + FolderName + "\\profiles.";
+        profileStatus.Text = "Backed up and checked. It is in " + Path.Combine(UserDir, "profiles") + ".";
     }
 
     void RestoreProfile()

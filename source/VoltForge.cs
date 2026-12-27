@@ -283,19 +283,18 @@ partial class MainForm : Form
     Button prepare;
     List<Button> bootButtons = new List<Button>();
     string biosSource;
-    // Personal files live in Documents so they are easy to find, print or copy to a phone.
+    // Personal files live on this PC, outside Documents, so OneDrive never copies them. Settings has a button that opens the folder.
     // Another folder can be given for trying things out.
-    public static string UserDir = App.Variable("DATA") ?? Home(Environment.SpecialFolder.MyDocuments);
-    static string FolderName { get { return Path.GetFileName(UserDir); } }
+    public static string UserDir = App.Variable("DATA") ?? Place.Data();
 
     static string Home(Environment.SpecialFolder where) { return App.FolderIn(Environment.GetFolderPath(where)); }
 
-    // Folders from before the app had this name. At the start, before anything in them is open.
-    static void RenameFolders()
+    // Folders from before the app had this name and place. At the start, before anything in them is open.
+    static void MoveFolders()
     {
         if (App.Variable("DATA") != null) return;
-        foreach (var x in new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.CommonApplicationData }) App.RenameIn(Environment.GetFolderPath(x));
-        UserDir = App.RenameIn(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        App.RenameIn(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
+        UserDir = Place.MoveData();
     }
     // The one board whose newest BIOS and sensor names are known exactly. Others get the general version.
     public const string MyBoard = "X870 AORUS ELITE WIFI7 ICE";
@@ -807,9 +806,9 @@ partial class MainForm : Form
     void SaveNotes()
     {
         if (notesUnread) throw new IOException("Your saved notes could not be read, so they are not replaced. Close the app and open it again.");
-        if (!Disk.Try(Path.Combine(UserDir, "my-bios-settings.txt"), notes.Text, 5)) throw new IOException("Your notes could not be saved. Another program is using the file, or Windows does not let the app write to Documents\\" + FolderName + ".");
+        if (!Disk.Try(Path.Combine(UserDir, "my-bios-settings.txt"), notes.Text, 5)) throw new IOException("Your notes could not be saved. Another program is using the file, or Windows does not let the app write to " + UserDir + ".");
         notesDirty = false;
-        notesStatus.Text = "Saved at " + DateTime.Now.ToShortTimeString() + " in Documents\\" + FolderName + ".";
+        notesStatus.Text = "Saved at " + DateTime.Now.ToShortTimeString() + " on this PC.";
     }
 
     bool ddr4;
@@ -1300,7 +1299,8 @@ partial class MainForm : Form
         Application.SetCompatibleTextRenderingDefault(false);
         CatchAll();
         if (!OneCopy.Claim(args.Length > 0 && !args.Contains("--tray"))) { if (!args.Contains("--tray")) OneCopy.ShowOther(); return 0; }
-        RenameFolders();
+        MoveFolders();
+        Place.ClearOld(Application.StartupPath);
         Startup.TakeOver();
         AppUpdate.Clean(Application.StartupPath);
         var f = new MainForm();
@@ -1313,9 +1313,10 @@ partial class MainForm : Form
         f.ReadReopenArguments(args);
         string again = "";
         f.FormClosed += delegate { again = f.ReopenArguments(); f.SaveWindow(); };
+        if (!f.startHidden) f.Shown += delegate { f.BeginInvoke((Action)f.OfferMove); };
         Application.Run(f);
         OneCopy.Release();
-        if (f.reopen) Process.Start(Application.ExecutablePath, again);
+        if (f.reopen) Process.Start(f.reopenExe ?? Application.ExecutablePath, again);
         return 0;
     }
 
@@ -1367,6 +1368,7 @@ partial class MainForm : Form
             check("changes spotted", Compare(new[] { "A=1", "B=2", "C=Unknown" }, new[] { "A=1", "B=3", "C=4" }).SequenceEqual(new[] { "B: 2 -> 3" }));
             UserDir = Path.Combine(dir, "user");
             App.Test(dir, check);
+            Place.Test(dir, check);
             TestBrain(check);
             TestGpu(check);
             TestAm4(check);

@@ -32,7 +32,7 @@ static class AppUpdate
     public const string Home = App.Page, Asset = App.Name + ".zip";
     const string Latest = "https://api.github.com/repos/" + App.Owner + "/" + App.Name + "/releases/latest";
     const long Biggest = 64L * 1024 * 1024;
-    const string OldEnd = ".before-update";
+    public const string OldEnd = ".before-update";
 
     static WebClient Client()
     {
@@ -115,7 +115,7 @@ static class AppUpdate
     // Puts the new files in place. A program that is running can be renamed but not replaced. If one step fails, all go back.
     public static void Swap(string folder, string exe, Dictionary<string, byte[]> files)
     {
-        var moved = new List<string>();
+        var moved = new List<string[]>(); // where it was, and where it waits
         var made = new List<string>();
         try
         {
@@ -125,9 +125,9 @@ static class AppUpdate
                 Directory.CreateDirectory(Path.GetDirectoryName(at));
                 if (File.Exists(at))
                 {
-                    if (File.Exists(at + OldEnd)) File.Delete(at + OldEnd);
-                    File.Move(at, at + OldEnd);
-                    moved.Add(at);
+                    string aside = Aside(at);
+                    File.Move(at, aside);
+                    moved.Add(new[] { at, aside });
                 }
                 made.Add(at);
                 File.WriteAllBytes(at, f.Value);
@@ -136,9 +136,28 @@ static class AppUpdate
         catch (Exception ex)
         {
             foreach (string at in made) try { File.Delete(at); } catch (Exception) { }
-            foreach (string at in moved) try { File.Move(at + OldEnd, at); } catch (Exception) { }
+            foreach (string[] m in moved) try { File.Move(m[1], m[0]); } catch (Exception) { }
             throw new Exception("The new version could not be put in place: " + ex.Message + "\n\nThe version you have is still there. You can also get the ZIP yourself from " + Home + "/releases");
         }
+    }
+
+    // A free name for the file that makes room. One from an earlier update can still be the program that is running, so it may not go away yet.
+    static string Aside(string at)
+    {
+        for (int i = 1; ; i++)
+        {
+            string s = at + OldEnd + (i == 1 ? "" : i.ToString());
+            try { if (File.Exists(s)) File.Delete(s); return s; }
+            catch (IOException) { if (i > 20) throw; }
+            catch (UnauthorizedAccessException) { if (i > 20) throw; }
+        }
+    }
+
+    // The version of the program file, which is newer than the running one when it was already replaced.
+    public static bool InPlace(string exe, Version wanted)
+    {
+        try { Version v; return Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out v) && new Version(v.Major, v.Minor) >= new Version(wanted.Major, wanted.Minor); }
+        catch (Exception) { return false; }
     }
 
     // The files from before the last update go away at the next start.
@@ -148,7 +167,7 @@ static class AppUpdate
         {
             foreach (string d in new[] { folder, Path.Combine(folder, "source"), Path.Combine(folder, "licenses") })
                 if (Directory.Exists(d))
-                    foreach (string f in Directory.GetFiles(d, "*" + OldEnd))
+                    foreach (string f in Directory.GetFiles(d, "*" + OldEnd + "*"))
                         for (int i = 0; i < 10; i++)
                             try { File.Delete(f); break; } catch (Exception) { Thread.Sleep(300); } // the old one is still closing
         }
@@ -179,9 +198,12 @@ static class AppUpdate
         File.WriteAllText(Path.Combine(at, "Mine.exe"), "old exe"); File.WriteAllText(Path.Combine(at, "ZenStates-Core.dll"), "old dll"); File.WriteAllText(Path.Combine(at, "my file.txt"), "keep");
         using (new FileStream(Path.Combine(at, "ZenStates-Core.dll"), FileMode.Open, FileAccess.Read, FileShare.None)) check("one file that is locked puts everything back", refuses(() => Swap(at, "Mine.exe", Open(b))));
         check("the version you had still works", File.ReadAllText(Path.Combine(at, "Mine.exe")) == "old exe" && File.ReadAllText(Path.Combine(at, "ZenStates-Core.dll")) == "old dll");
-        Swap(at, "Mine.exe", Open(b));
+        File.WriteAllText(Path.Combine(at, "Mine.exe") + OldEnd, "still running");
+        using (new FileStream(Path.Combine(at, "Mine.exe") + OldEnd, FileMode.Open, FileAccess.Read, FileShare.Read)) Swap(at, "Mine.exe", Open(b));
+        check("an update works while the one before is still open", File.ReadAllText(Path.Combine(at, "Mine.exe")) == "new exe" && File.ReadAllText(Path.Combine(at, "Mine.exe") + OldEnd) == "still running" && File.ReadAllText(Path.Combine(at, "Mine.exe") + OldEnd + "2") == "old exe");
+        check("a version that is already in place is seen", InPlace(Application.ExecutablePath, new Version(About.Version)) && !InPlace(Application.ExecutablePath, new Version(99, 5)) && !InPlace(Path.Combine(at, "Mine.exe"), new Version(1, 0)));
         Clean(at);
-        check("new files in place, old ones gone, yours untouched", File.ReadAllText(Path.Combine(at, "Mine.exe")) == "new exe" && File.Exists(Path.Combine(at, "source\\A.cs")) && File.ReadAllText(Path.Combine(at, "my file.txt")) == "keep" && Directory.GetFiles(at, "*" + OldEnd).Length == 0);
+        check("new files in place, old ones gone, yours untouched", File.ReadAllText(Path.Combine(at, "Mine.exe")) == "new exe" && File.Exists(Path.Combine(at, "source\\A.cs")) && File.ReadAllText(Path.Combine(at, "my file.txt")) == "keep" && Directory.GetFiles(at, "*" + OldEnd + "*").Length == 0);
     }
 }
 
@@ -264,7 +286,7 @@ partial class MainForm
         try
         {
             string exe = Application.ExecutablePath;
-            await Task.Run(delegate { AppUpdate.Swap(Path.GetDirectoryName(exe), Path.GetFileName(exe), AppUpdate.Open(AppUpdate.Download(n))); });
+            if (!AppUpdate.InPlace(exe, n.Version)) await Task.Run(delegate { AppUpdate.Swap(Path.GetDirectoryName(exe), Path.GetFileName(exe), AppUpdate.Open(AppUpdate.Download(n))); });
             if (IsDisposed) return;
             quitting = reopen = true;
             Close();

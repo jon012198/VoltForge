@@ -28,10 +28,16 @@ class Release
 // For every update: raise Version and add a Release on top. The self-test fails when the two do not match.
 static class About
 {
-    public const string Version = "2.3";
+    public const string Version = "2.4";
 
     public static readonly Release[] Log =
     {
+        new Release { Version = "2.4", Day = "2026-12-26", Changes = new[]
+        {
+            "Nothing goes into OneDrive any more. Your settings, notes, sessions and backups move from Documents to a folder that is only on this PC. Each file is checked before the old one goes.",
+            "When the app itself is in a OneDrive folder, it offers to move out. Your shortcuts follow.",
+            "Fixed: an update could stop with access denied when the version before it was still open."
+        } },
         new Release { Version = "2.3", Day = "2026-12-26", Changes = new[]
         {
             "The app's old names are gone. Folders that still had one, such as the one in Documents, get the new name at the next start, with everything in them.",

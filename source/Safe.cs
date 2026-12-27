@@ -119,7 +119,7 @@ partial class MainForm
         WriteOops(ex);
         if (oopsOpen) return;
         oopsOpen = true;
-        try { Dialog.Show(ActiveForm, "Something went wrong, but the app goes on.\n\n" + ex.Message + "\n\nThe details are in errors.txt in Documents\\" + FolderName + ".", false); }
+        try { Dialog.Show(ActiveForm, "Something went wrong, but the app goes on.\n\n" + ex.Message + "\n\nThe details are in errors.txt in " + UserDir + ".", false); }
         finally { oopsOpen = false; }
     }
 

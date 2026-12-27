@@ -16,7 +16,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 // Records temperatures and power while a game runs, so two evenings can be compared.
-// Every ten seconds goes straight to a file in Documents, so a recording survives a crash. Nothing leaves the PC.
+// Every ten seconds goes straight to a file, so a recording survives a crash. Nothing leaves the PC.
 
 class Session
 {

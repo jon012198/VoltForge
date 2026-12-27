@@ -557,6 +557,8 @@ partial class MainForm
             f.Add(new Finding { Key = KeyOf("network", wifi, blue), Level = State.Hot, Title = (wifi && blue ? "Wi-Fi and Bluetooth do" : wifi ? "Wi-Fi does" : "Bluetooth does") + " not work: the driver is missing or failed", Why = "The app can get the right one from Microsoft. It shows the name and size and asks before it downloads.", Button = "Get the driver", Do = delegate { Tabs.SelectedTab = devicesTab; GetDrivers(); } });
         if (newApp != null)
             f.Add(new Finding { Key = KeyOf("app", newApp.Version), Level = State.Good, Title = App.Name + " " + newApp.Version + " is out", Why = "See what is new. It asks before it downloads.", Button = "See", Do = InstallApp });
+        if (!Testing && Place.InCloud(Application.StartupPath))
+            f.Add(new Finding { Key = "cloud", Level = State.Warm, Title = App.Name + " is in a OneDrive folder", Why = "OneDrive can hold its files while it updates. Move puts it on this PC only, and your shortcuts follow.", Button = "Move", Do = MoveOut });
         if (Pc.Amd && Pawn.Missing)
             f.Add(new Finding { Key = "pawn", Level = State.Warm, Title = "The app cannot read your CPU yet", Why = "Temperatures and the undervolt need the free PawnIO driver. The app shows its name and size and asks first.", Button = "Get the driver", Do = delegate { GetPawn("--temps"); } });
         if (crashes.Count > 0 && !fresh) crashed(); // days without a new one, so what is broken now comes first

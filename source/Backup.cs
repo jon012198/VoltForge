@@ -112,7 +112,7 @@ partial class MainForm
         return roots.Any(r => !string.IsNullOrEmpty(r) && (folder + "\\").StartsWith(r.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) || Regex.IsMatch(folder, "\\\\OneDrive( - [^\\\\]+)?\\\\", RegexOptions.IgnoreCase);
     }
 
-    static bool DataInCloud { get { return InCloud(UserDir, new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable)); } }
+    static bool DataInCloud { get { return Place.InCloud(UserDir); } }
 
     // Moves the daily files the app wrote there before. Anything else in the folder is left alone.
     static void MoveLog(string from, string to)

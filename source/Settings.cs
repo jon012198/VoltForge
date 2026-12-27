@@ -161,7 +161,7 @@ partial class MainForm
         settingsStart = Btn("", delegate { Startup.SetOwn(!Startup.OwnOn()); ShowSettings(); ListStartup(); }, false);
         Setting(g, "Start with Windows", "Starts at the clock without a window. CPU and water readings still need Unlock.", settingsStart);
         Add(g, Heading("Your files"), false);
-        Setting(g, "Notes, profiles, sessions and history", "In your Documents folder, under " + FolderName + "." + (DataInCloud ? " OneDrive copies that folder, so the readings log is kept on this PC only." : ""), Btn("Open folder", delegate { Directory.CreateDirectory(UserDir); Open(UserDir); }, false));
+        Setting(g, "Notes, profiles, sessions and history", (DataInCloud ? "They could not be moved out of OneDrive yet. The app tries again at the next start." : "Only on this PC, not in OneDrive. Back up saves a copy where you like."), Btn("Open folder", delegate { Directory.CreateDirectory(UserDir); Open(UserDir); }, false));
         FlowLayoutPanel both = Row(Btn("Back up", BackUpApp, false), Btn("Restore", RestoreApp, false));
         both.Dock = DockStyle.None;
         both.WrapContents = false;

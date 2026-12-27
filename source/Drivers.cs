@@ -287,7 +287,7 @@ partial class MainForm
         string[] pick = oldDrivers.CheckedItems.Cast<ListViewItem>().Select(i => i.Name).ToArray();
         if (pick.Length == 0) throw new Exception("Tick at least one driver first.");
         if (!Ask("Remove " + pick.Length + (pick.Length == 1 ? " old driver?" : " old drivers?") +
-            "\n\nA copy is kept in Documents\\" + FolderName + "\\driver-backup. Drivers over 300 MB, such as old graphics drivers, are too big to copy and are removed for good.")) return;
+            "\n\nA copy is kept in " + DriverBackup + ". Drivers over 300 MB, such as old graphics drivers, are too big to copy and are removed for good.")) return;
         DriverJob("remove", string.Join(",", pick), oldStatus, null);
     }
 
