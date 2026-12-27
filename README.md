@@ -30,7 +30,7 @@ It was made on a Ryzen 7 9800X3D with an RTX 5080. It has also been tested on a 
 
 Download `VoltForge.zip` from [Releases](https://github.com/jon012198/VoltForge/releases), unpack all of it into one folder and open `VoltForge.exe`. Nothing is installed.
 
-**Warning:** Windows Defender might flag VoltForge, but it should not. It flagged version 2.0 at first, and we believe that was a false alarm. Microsoft closed our report on 2.0 on December 26, 2026: their scanners find nothing in it, though they gave no formal verdict. Our own Defender scan of version 2.2 found no threats. If Defender does stop the app on your PC, do not turn Defender off for it. Please [tell us](https://github.com/jon012198/VoltForge/issues) instead.
+**Warning:** Windows Defender might flag VoltForge, but it should not. It flagged version 2.0 at first, and we believe that was a false alarm. Microsoft closed our report on 2.0 on December 26, 2026: their scanners find nothing in it, though they gave no formal verdict. Our own Defender scan of version 2.3 found no threats. If Defender does stop the app on your PC, do not turn Defender off for it. Please [tell us](https://github.com/jon012198/VoltForge/issues) instead.
 
 The app is not signed, so Windows may warn that it does not know it. CPU readings and the undervolt also need the free [PawnIO](https://pawnio.eu) driver. The app offers to get it and asks first.
 

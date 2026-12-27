@@ -1,4 +1,4 @@
-VOLTFORGE  (was BIOS Companion, then RigPilot)
+VOLTFORGE
 
 START
 1. Unpack the whole ZIP into a folder. Keep VoltForge.exe and ZenStates-Core.dll together.
