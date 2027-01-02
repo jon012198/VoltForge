@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -140,6 +141,8 @@ static class Theme
         c.HandleCreated -= Native;
         c.HandleCreated += Native;
         if (c.IsHandleCreated) Native(c, EventArgs.Empty);
+        var story = c as StoryBox;
+        if (story != null && c.IsHandleCreated) story.Story(); // the headings in the new color
         foreach (Control child in c.Controls) Apply(child, back);
         c.Invalidate();
     }
@@ -156,19 +159,20 @@ static class Theme
         v.OwnerDraw = true;
         buffered.SetValue(v, true, null);
         v.BorderStyle = BorderStyle.None;
+        new CleanList(v);
         v.SmallImageList = new ImageList { ImageSize = new Size(1, Math.Min(256, Ui.S(25))) }; // the only way to set the row height
         // Windows picks dark text for the selected row and the one under the mouse, so rows are drawn here.
         v.DrawSubItem += delegate(object o, DrawListViewSubItemEventArgs e)
         {
             Rectangle r = e.ColumnIndex == 0 ? new Rectangle(e.Bounds.X, e.Bounds.Y, v.Columns[0].Width, e.Bounds.Height) : e.Bounds;
             bool on = e.Item.Selected;
-            using (var b = new SolidBrush(on ? Mix(e.Item.BackColor, For(v).A, 0.28f) : e.Item.BackColor)) e.Graphics.FillRectangle(b, r.X, r.Y, r.Width - (on ? 0 : 1), r.Height); // the thin line between columns stays
+            using (var b = new SolidBrush(on ? Mix(e.Item.BackColor, For(v).A, 0.28f) : e.Item.BackColor)) e.Graphics.FillRectangle(b, r);
             int left = 6;
             if (e.ColumnIndex == 0 && v.CheckBoxes)
             {
                 var state = e.Item.Checked ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal;
                 Size box = CheckBoxRenderer.GetGlyphSize(e.Graphics, state);
-                CheckBoxRenderer.DrawCheckBox(e.Graphics, new Point(r.X + 4, r.Y + (r.Height - box.Height) / 2), state);
+                Tick(e.Graphics, new Rectangle(r.X + 4, r.Y + (r.Height - box.Height) / 2, box.Width, box.Height), e.Item.Checked, For(v));
                 left = box.Width + 9;
             }
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, v.Font, new Rectangle(r.X + left, r.Y, r.Width - left - 2, r.Height), Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
@@ -191,6 +195,22 @@ static class Theme
             catch (ExternalException) { } // another program is using the clipboard
             e.SuppressKeyPress = true;
         };
+    }
+
+    // Windows only has a white one.
+    static void Tick(Graphics g, Rectangle r, bool on, Hue h)
+    {
+        r = new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var p = Round(r, Math.Max(2, r.Width / 5)))
+        {
+            using (var b = new SolidBrush(on ? h.A : Back)) g.FillPath(b, p);
+            using (var pen = new Pen(on ? h.A : Muted)) g.DrawPath(pen, p);
+        }
+        if (on)
+            using (var pen = new Pen(Ink, Math.Max(1.6f, r.Width / 7f)))
+                g.DrawLines(pen, new[] { new PointF(r.X + r.Width * 0.22f, r.Y + r.Height * 0.52f), new PointF(r.X + r.Width * 0.43f, r.Y + r.Height * 0.73f), new PointF(r.X + r.Width * 0.79f, r.Y + r.Height * 0.3f) });
+        g.SmoothingMode = SmoothingMode.Default;
     }
 
     public static string CopyText(ListViewItem i) { return string.Join("\t", i.SubItems.Cast<ListViewItem.ListViewSubItem>().Select(s => s.Text)).TrimEnd('\t'); }
@@ -293,6 +313,85 @@ class ThemedButton : Button
     }
 }
 
+// Draws a control out of sight and puts it on the screen in one go, so it is never seen half done.
+static class OneGo
+{
+    [StructLayout(LayoutKind.Sequential)] struct PaintInfo { public IntPtr Dc; public int Erase, Left, Top, Right, Bottom, Restore, Update; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] Rest; }
+    [DllImport("user32.dll")] static extern IntPtr BeginPaint(IntPtr w, out PaintInfo p);
+    [DllImport("user32.dll")] static extern bool EndPaint(IntPtr w, ref PaintInfo p);
+
+    public static void Paint(Control c, Rectangle all, Action<Graphics> draw)
+    {
+        PaintInfo p;
+        IntPtr dc = BeginPaint(c.Handle, out p);
+        try
+        {
+            if (dc == IntPtr.Zero || all.Width < 1 || all.Height < 1) return;
+            using (Graphics to = Graphics.FromHdc(dc))
+            using (BufferedGraphics b = BufferedGraphicsManager.Current.Allocate(to, all)) { draw(b.Graphics); b.Render(to); }
+        }
+        finally { EndPaint(c.Handle, ref p); }
+    }
+}
+
+// A text box that says what it is for while it is empty. The hint of Windows itself is too dark to read here.
+class HintBox : TextBox
+{
+    public string Hint = "";
+    bool empty = true;
+
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        if (empty != (TextLength == 0)) { empty = !empty; Invalidate(); }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x14 && TextLength == 0) { m.Result = (IntPtr)1; return; } // no wiping first
+        if (m.Msg == 0x0F && m.WParam == IntPtr.Zero && TextLength == 0) { OneGo.Paint(this, ClientRectangle, g => { g.Clear(BackColor); Say(g); }); return; }
+        base.WndProc(ref m);
+        if (m.Msg == 0x318 && TextLength == 0) using (Graphics g = Graphics.FromHdc(m.WParam)) Say(g); // print to a picture
+    }
+
+    void Say(Graphics g)
+    {
+        TextRenderer.DrawText(g, Hint, Font, new Rectangle(Ui.S(3), 0, ClientSize.Width - Ui.S(3), ClientSize.Height), Theme.Muted, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
+    }
+}
+
+// Windows draws lines between the columns below the last row of a list. This draws over them, before the list is seen.
+class CleanList : NativeWindow
+{
+    public static readonly Dictionary<ListView, string> Empty = new Dictionary<ListView, string>(); // what a list says while it has no rows
+    readonly ListView v;
+    public CleanList(ListView list)
+    {
+        v = list;
+        v.HandleCreated += delegate { AssignHandle(v.Handle); };
+        v.HandleDestroyed += delegate { ReleaseHandle(); };
+        if (v.IsHandleCreated) AssignHandle(v.Handle);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg != 0x204E || Marshal.ReadInt32(m.LParam, 16) != -12) return; // the list asks how it should be drawn
+        int stage = Marshal.ReadInt32(m.LParam, 24);
+        if (stage == 1) m.Result = (IntPtr)((int)m.Result | 0x10); // tell me when the whole list is drawn
+        if (stage != 2 || v.View != View.Details) return;
+        int from = v.Items.Count == 0 ? 0 : v.GetItemRect(v.Items.Count - 1).Bottom;
+        if (from >= v.ClientSize.Height) return;
+        using (Graphics g = Graphics.FromHdc(Marshal.ReadIntPtr(m.LParam, 32)))
+        using (var b = new SolidBrush(v.BackColor)) {
+            g.FillRectangle(b, 0, from, v.ClientSize.Width, v.ClientSize.Height - from);
+            string say;
+            if (from == 0 && Empty.TryGetValue(v, out say))
+                TextRenderer.DrawText(g, say, v.Font, new Rectangle(Ui.S(20), 0, v.ClientSize.Width - Ui.S(40), v.ClientSize.Height), Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+    }
+}
+
 // Repaints the border and arrow, which Windows always draws light.
 class ThemedCombo : ComboBox
 {
@@ -304,9 +403,14 @@ class ThemedCombo : ComboBox
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == 0x14) { m.Result = (IntPtr)1; return; } // no wiping first
+        if (m.Msg == 0x0F && m.WParam == IntPtr.Zero) { OneGo.Paint(this, ClientRectangle, Draw); return; }
         base.WndProc(ref m);
-        if (m.Msg != 0x0F && m.Msg != 0x318) return; // paint, or print to a picture
-        using (Graphics g = m.Msg == 0x318 ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle))
+        if (m.Msg == 0x318) using (Graphics g = Graphics.FromHdc(m.WParam)) Draw(g); // print to a picture
+    }
+
+    void Draw(Graphics g)
+    {
         {
             int w = SystemInformation.VerticalScrollBarWidth + 2;
             Color back = Enabled ? Theme.Field : Theme.Disabled, line = Enabled ? Theme.For(this).A : Theme.Muted;
@@ -315,7 +419,7 @@ class ThemedCombo : ComboBox
             using (var p = new Pen(back)) { g.DrawRectangle(p, 1, 1, Width - 3, Height - 3); g.DrawRectangle(p, 2, 2, Width - 5, Height - 5); }
             using (var p = new Pen(Theme.Mix(Theme.Border, line, !Enabled ? 0 : Focused ? 1 : 0.35f))) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
             int x = Width - w / 2 - 2, y = Height / 2;
-            using (var p = new Pen(line, 2f)) g.DrawLines(p, new[] { new Point(x - 5, y - 2), new Point(x, y + 3), new Point(x + 5, y - 2) });
+            using (var p = new Pen(line, Math.Max(2f, Ui.S(3) / 2f))) g.DrawLines(p, new[] { new Point(x - Ui.S(4), y - Ui.S(2)), new Point(x, y + Ui.S(2)), new Point(x + Ui.S(4), y - Ui.S(2)) });
         }
     }
 }

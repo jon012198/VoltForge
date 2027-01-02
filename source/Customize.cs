@@ -32,7 +32,7 @@ partial class MainForm
     static readonly string[] LookGroups = { "Pages in the menu", "Parts of pages", "Readings on Temps and power", "Beside every page", "Heat alerts" };
     static readonly string[] LookHelp =
     {
-        "A hidden page only leaves the menu. Buttons and keys such as Ctrl+5 still open it. You can also right-click a page in the menu.",
+        "A hidden page only leaves the menu, or its tabs leave the page they are on. Buttons and keys such as Ctrl+5 still open it. You can also right-click a page in the menu.",
         "Untick what you never use. The rest of the page moves up.",
         "Hiding a reading changes nothing else: lowest, highest and its heat alert go on.",
         "The small box at the bottom left. In a small window it makes room for the menu.",
@@ -96,10 +96,6 @@ partial class MainForm
         };
         Add(g, lookList, true);
         Add(g, Heading("Start and colors"), false);
-        FlowLayoutPanel both = Row(Btn("Easy", delegate { SetAllDeep(false); }, false), Btn("Advanced", delegate { SetAllDeep(true); }, false));
-        both.Dock = DockStyle.None;
-        both.WrapContents = false;
-        Setting(g, "All pages at once", "Easy shows what you need most, Advanced everything. The buttons at the top right do this for one page.", both);
         startPick = Pick("Page to open with", new object[0], -1, delegate(int i) { Prefs.Set("start-page", ((PageChoice)startPick.Items[i]).Index.ToString()); });
         startPick.Width = Ui.Z(210);
         Setting(g, "Page to open with", "The page you see when the app starts.", startPick);
@@ -133,11 +129,10 @@ partial class MainForm
         string[] what = { "", "Temperatures, power and speeds", "Cool and quiet, everyday or fastest", "Run the CPU cooler with less voltage", "Which device starts first", "Newer BIOS versions and help to install them",
             "Broken devices, old drivers and a safety copy", "Copies of your BIOS settings, and your notes", "Undervolt and overclock the graphics card", "Newer drivers from the makers", "Every game recorded: FPS, temperatures and power",
             "Programs that start with Windows", "Drive health, cleanup and what takes up space", "", "Crashes and errors, and what happened just before", "NVIDIA driver settings for each game", "Fan speeds and curves", "", "Finds out if the CPU, memory and graphics card are stable", "Measure a game before and after a change", "FPS and temperatures on top of your game" };
-        foreach (NavButton b in nav)
+        foreach (int i in nav.SelectMany(b => b.Pages))
         {
-            int i = int.Parse(b.Name);
             if (i == OverviewIndex || i == SettingsIndex || i == CustomizeIndex) continue; // always there, so there is a way back
-            looks.Add(new Look { Id = "page:" + i, Group = PagesGroup, Name = b.Text, Note = what[i], Simple = !simpleAway.Contains(i) });
+            looks.Add(new Look { Id = "page:" + i, Group = PagesGroup, Name = PageText(i), Note = what[i], Simple = !simpleAway.Contains(i) });
         }
 
         Part("overview.banner", OverviewIndex, "Colored strip on top", "Your PC in one line, and how many things need fixing", banner);
@@ -167,7 +162,11 @@ partial class MainForm
             { "Water", "Your water loop, by the sensor you picked" }, { "VRM (CPU power)", "The parts beside the CPU that feed it" }, { "Chipset", "The motherboard's own chip" }, { "CPU power", "What the CPU uses now" }, { "CPU top speed", "The fastest core at this moment" },
             { "CPU load", "How busy the CPU is" }, { "GPU power", "What the graphics card uses now" }, { "GPU voltage", "What an undervolt lowers" }, { "GPU speed", "How fast the graphics chip runs" }, { "GPU load", "How busy the graphics chip is" }, { "GPU memory used", "How full the graphics memory is" }
         };
-        foreach (Row_ r in rows) if (about.ContainsKey(r.Name)) r.About = about[r.Name];
+        foreach (Row_ r in rows)
+        {
+            if (about.ContainsKey(r.Name)) r.About = about[r.Name];
+            r.Item.ToolTipText = (r.About == "" ? "" : r.About + ".\n") + "Double-click for its graph.";
+        }
         foreach (Row_ r in rows) looks.Add(new Look { Id = "row:" + r.Name, Group = RowsGroup, Name = r.Name, Note = r.About, Usual = !usualOff.Contains(r.Name), Simple = simple.Contains(r.Name) });
 
         Side("strip:gpu", "GPU temperature and power", "", true);
@@ -185,14 +184,22 @@ partial class MainForm
         looks.Add(new Look { Id = "alert:cable", Group = AlertGroup, Name = "GPU power cable", Note = "Too much current on one pin, or an uneven cable" });
 
         foreach (Look l in looks.Where(x => x.Group == AlertGroup && !HasLimit(x.Name) && x.Id != "alert:cable")) l.Note = "At " + rows.First(r => r.Name == l.Name).Warn + "°";
+        DropOldLooks();
         foreach (NavButton b in nav) PageMenu(b);
-        foreach (int i in nav.Select(b => int.Parse(b.Name)))
+        foreach (int i in nav.SelectMany(b => b.Pages))
         {
-            startPick.Items.Add(new PageChoice { Index = i, Text = nav.First(b => b.Name == i.ToString()).Text });
+            startPick.Items.Add(new PageChoice { Index = i, Text = PageText(i) });
             if (i == StartPage) startPick.SelectedIndex = startPick.Items.Count - 1;
         }
         lookPick.SelectedIndex = 0;
         ApplyLooks();
+    }
+
+    // Choices that no longer exist, such as Advanced on a page that now always shows everything.
+    void DropOldLooks()
+    {
+        HashSet<string> kept = Flipped();
+        if (kept.RemoveWhere(x => looks.All(l => l.Id != x)) > 0) SaveFlipped(kept);
     }
 
     void Side(string id, string name, string note, bool usual) { looks.Add(new Look { Id = id, Group = SideGroup, Name = name, Note = note, Usual = usual }); }
@@ -259,7 +266,7 @@ partial class MainForm
         // A row can be both a part of its own and a part of Advanced: it shows when both say so.
         HashSet<Control> off = LooksOff();
         var tabbed = new HashSet<Control>(tabSets.SelectMany(t => t.All));
-        foreach (NavButton b in nav) { bool v; b.Off = on.TryGetValue("page:" + b.Name, out v) && !v; }
+        foreach (NavButton b in nav) b.Off = b.Pages.All(p => { bool v; return on.TryGetValue("page:" + p, out v) && !v; });
         foreach (Look l in looks.Where(x => x.Page != null))
         {
             l.Page.ShowRows(l.Parts.Where(c => off.Contains(c) && !tabbed.Contains(c)).ToArray(), false);
@@ -305,7 +312,7 @@ partial class MainForm
     {
         int i = int.Parse(b.Name);
         var menu = new ContextMenuStrip { Renderer = new ToolStripProfessionalRenderer(new DarkMenu()), BackColor = Theme.Field, ForeColor = Theme.Text, ShowImageMargin = false, Font = Ui.F("Segoe UI", 9f) };
-        if (looks.Any(x => x.Id == "page:" + i)) menu.Items.Add("Hide from the menu", null, delegate { SetLook("page:" + i, false); ListLooks(); });
+        if (b.Pages.All(p => looks.Any(x => x.Id == "page:" + p))) menu.Items.Add("Hide from the menu", null, delegate { foreach (int p in b.Pages) SetLook("page:" + p, false); ListLooks(); });
         menu.Items.Add("Open the app with this page", null, delegate { startPick.SelectedIndex = Enumerable.Range(0, startPick.Items.Count).First(k => ((PageChoice)startPick.Items[k]).Index == i); });
         menu.Items.Add("Customize...", null, delegate { OpenLooks(PagesGroup); });
         b.ContextMenuStrip = menu;
@@ -327,17 +334,22 @@ partial class MainForm
         Func<int, string> seen = page => string.Join(",", OnPage(GridOf(page)).OrderBy(c => c.Value).Select(c => c.Key.GetType().Name + c.Value));
         string[] full = Enumerable.Range(0, Tabs.TabCount).Select(seen).ToArray();
         float[] shares = Enumerable.Range(0, Tabs.TabCount).Select(i => GridOf(i).RowStyles.Cast<RowStyle>().Sum(s => s.Height)).ToArray();
-        check("every page, part, reading and alert can be chosen: " + looks.Count, looks.Select(x => x.Id).Distinct().Count() == looks.Count && looks.All(x => x.Name != "" && !x.Id.Contains("|")) && looks.Count(x => x.Group == PagesGroup) == nav.Count - 3 && looks.Where(x => x.Page != null).All(x => x.Parts.Length > 0 && x.Parts.All(c => c != null)));
+        check("every page, part, reading and alert can be chosen: " + looks.Count, looks.Select(x => x.Id).Distinct().Count() == looks.Count && looks.All(x => x.Name != "" && !x.Id.Contains("|")) && looks.Count(x => x.Group == PagesGroup) == Tabs.TabCount - 3 && looks.Where(x => x.Page != null).All(x => x.Parts.Length > 0 && x.Parts.All(c => c != null)));
+        Prefs.Set("view", "part:1.depth|page:4|part:13.depth"); DropOldLooks(); check("choices that no longer exist are dropped", Prefs.Word("view") == "page:4"); Prefs.Set("view", ""); ApplyLooks();
         check("usual view: the new extra readings are off", temps.Items.Count == rows.Count - looks.Count(x => x.Group == RowsGroup && !x.Usual) && nav.All(b => !b.Off));
 
         OpenLooks(PagesGroup);
-        LookItem boot = lookList.Items.Cast<LookItem>().First(x => x.Is.Id == "page:4");
+        LookItem boot = lookList.Items.Cast<LookItem>().First(x => x.Is.Id == "page:11");
         boot.Checked = false; Application.DoEvents(); Prefs.Forget();
-        NavButton button = nav.First(b => b.Name == "4");
-        check("a page leaves the menu and that is remembered", button.Off && !button.Visible && !Shows("page:4") && Prefs.Word("view") == "page:4");
+        NavButton button = nav.First(b => b.Name == "11");
+        check("a page leaves the menu and that is remembered", button.Off && !button.Visible && !Shows("page:11") && Prefs.Word("view") == "page:11");
         Shot(this, Path.Combine(dir, "looks.png"));
-        Tabs.SelectedIndex = 4; check("a hidden page still opens", Tabs.SelectedIndex == 4); OpenLooks(PagesGroup);
-        SetLook("page:4", true); check("and comes back", button.Visible && Prefs.Word("view") == "");
+        Tabs.SelectedIndex = 11; check("a hidden page still opens", Tabs.SelectedIndex == 11); OpenLooks(PagesGroup);
+        SetLook("page:11", true); check("and comes back", button.Visible && Prefs.Word("view") == "");
+        SetLook("page:4", false); NavButton shared = nav.First(b => b.Pages.Contains(4));
+        check("a hidden page takes its tab along, and the others stay", !shared.Off && TabsOf(5).Links.Count(x => x.On) == 3 && TabsOf(5).Strip.Controls.Count == 4);
+        SetLook("page:5", false); SetLook("page:7", false); check("with all of them hidden the place in the menu goes too", shared.Off);
+        foreach (int p in shared.Pages) SetLook("page:" + p, true); check("and all of it comes back", !shared.Off && TabsOf(5).Links.All(x => x.On) && Prefs.Word("view") == "");
 
         HideSome();
         check("parts leave their pages", seen(12).Split(',').Length < full[12].Split(',').Length && tempsTop.Parent == null && !OnPage(GridOf(16)).ContainsKey(fanGraph) && !OnPage(GridOf(0)).ContainsKey(info));
@@ -353,7 +365,7 @@ partial class MainForm
 
         SetLook("alert:CPU temperature", false);
         UseView("simple"); Tabs.SelectedIndex = 1; Application.DoEvents();
-        check("simple view hides pages and readings, never an alert", nav.Count(b => b.Off) == 6 && temps.Items.Count <= 9 && Shows("alert:GPU temperature") && !Shows("alert:CPU temperature"));
+        check("simple view hides pages and readings, never an alert", looks.Count(x => x.Group == PagesGroup && !Shows(x.Id)) == 6 && nav.Count(b => b.Off) == 2 && temps.Items.Count <= 9 && Shows("alert:GPU temperature") && !Shows("alert:CPU temperature"));
         Shot(this, Path.Combine(dir, "simple.png"));
         var hot = new Readings { CpuTemp = 97, GpuTemp = 40 };
         int count = alertCount;

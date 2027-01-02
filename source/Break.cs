@@ -106,7 +106,7 @@ partial class MainForm
         File.WriteAllText(Path.Combine(UserDir, "text-size.txt"), "9000");
         string wrong = OpenOnce(at, delegate(MainForm m)
         {
-            if (m.nav.First(b => b.Name == "0").Off || m.nav.First(b => b.Name == "13").Off || m.nav.First(b => b.Name == "17").Off) return "a page that must stay is hidden";
+            if (m.nav.First(b => b.Name == "0").Off || m.nav.First(b => b.Name == "13").Off) return "a page that must stay is hidden";
             if (m.fanPlan.Rule("it8696e/0").Fixed != 0 || m.fanPlan.Floor("it8696e/0") > 100 || m.fanPlan.Mode != "normal" || m.fanPlan.React != "normal" || m.fanPlan.GameMode != "" || !m.fanPlan.Own.SequenceEqual(new float[] { 4, 15, 4, 2 }) || m.fanPlan.Rule("it8696e/2").Boost != 20 || m.fanPlan.Rule("it8696e/0").Follows != "fixed") return "fan choices are wrong";
             if (!Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(m.Bounds)) || m.Width < 300) return "the window is off the screen: " + m.Bounds;
             return CpuLimit == 90 && GpuLimit == 83 ? "" : "limits are wrong";
@@ -226,7 +226,7 @@ partial class MainForm
             string did = "";
             try
             {
-                switch (x.Next(12))
+                switch (x.Next(13))
                 {
                     case 0: case 1: did = "page " + x.Next(Tabs.TabCount); steps.Add(did); Tabs.SelectedIndex = int.Parse(did.Substring(5)); break;
                     case 2: case 3: { Look l = looks[x.Next(looks.Count)]; steps.Add("look " + l.Id); SetLook(l.Id, !Shows(l.Id)); break; }
@@ -257,6 +257,11 @@ partial class MainForm
                         steps.Add("readings"); ShowTemps(r); break;
                     }
                     case 10: case 11: { TabSet t = tabSets[x.Next(tabSets.Count)]; int k = x.Next(t.Names.Length); steps.Add("tab " + t.Index + "-" + k); if (x.Next(2) == 0) Tabs.SelectedIndex = t.Index; SetTab(t.Index, k); break; }
+                    case 9:
+                        if (tourCard == null) { steps.Add("tour"); StartTour(); }
+                        else if (x.Next(6) == 0) { steps.Add("tour ends"); EndTour(); }
+                        else { int go = x.Next(3) == 0 ? -1 : 1; steps.Add("tour " + go); TourGo(go); }
+                        break;
                     default:
                         if (x.Next(3) == 0) { string k = new[] { "usual", "simple", "all" }[x.Next(3)]; steps.Add("view " + k); UseView(k); }
                         else { steps.Add("color"); Theme.NextColor(); ApplyTheme(); }
@@ -271,6 +276,7 @@ partial class MainForm
         }
         string bad = caught.Count == 0 ? "" : string.Join(" || ", caught.Take(3)) + " AFTER " + string.Join(", ", steps.Skip(Math.Max(0, steps.Count - 6)));
         if (bad != "") try { Shot(this, Path.Combine(dir, "broken.png")); } catch (Exception) { }
+        EndTour();
         check(n + " random actions, seed " + seed + ": " + bad, bad == "");
         Size = usual;
         UseView("usual");

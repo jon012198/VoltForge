@@ -97,7 +97,7 @@ static class Pc
     {
         if (Regex.IsMatch(cpu, "Ryzen [3579] (PRO )?(5\\d[05]0(X3D|XT|X|F|G|GE|GT)?|[79]\\d[05]0(X3D2?|XT|X|F)?)(?![\\w])")) return "";
         return "This app cannot undervolt the " + cpu + " from Windows. " +
-            (Regex.IsMatch(cpu, "Ryzen \\d (PRO )?[1-4]\\d{3}") ? "Curve Optimizer only exists from Ryzen 5000 on. The CPU modes page still works." : cpu.Contains("AMD") ? "If the BIOS has Curve Optimizer, use that instead." : "If the BIOS allows it, look for a voltage offset there.");
+            (Regex.IsMatch(cpu, "Ryzen \\d (PRO )?[1-4]\\d{3}") ? "Curve Optimizer only exists from Ryzen 5000 on. The CPU modes still work." : cpu.Contains("AMD") ? "If the BIOS has Curve Optimizer, use that instead." : "If the BIOS allows it, look for a voltage offset there.");
     }
 
     // Graphics that are part of the processor, as opposed to a card.

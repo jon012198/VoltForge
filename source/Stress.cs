@@ -80,7 +80,6 @@ partial class MainForm
     ComboBox stressTime, stressCpuWay, stressGpuWay, stressShare;
     ReadingGraph stressGraph = new ReadingGraph();
     ListView stressList = new ListView();
-    Control[] stressDeep;
     readonly System.Windows.Forms.Timer stressTimer = new System.Windows.Forms.Timer { Interval = 500 };
 
     int stressKind;
@@ -131,9 +130,7 @@ partial class MainForm
         stressShare.Width = Ui.Z(230);
         Func<string, Label> name = delegate(string s) { Label n = Text_(s); n.Margin = new Padding(3, 8, 3, 3); return n; };
         Add(g, Row(name("CPU:"), stressCpuWay, name("Card:"), stressGpuWay), false);
-        Control ways = LastRow(g);
         Add(g, Row(name("Memory:"), stressShare, Btn("Change the heat limits", delegate { SetTab(SettingsIndex, 0); Tabs.SelectedIndex = SettingsIndex; }, false)), false);
-        stressDeep = new[] { ways, LastRow(g) };
 
         stressStatus = Text_("");
         stressStatus.Tag = "accent";
@@ -143,6 +140,7 @@ partial class MainForm
         Add(g, stressGraph, true);
         g.RowStyles[g.RowCount - 1] = new RowStyle(SizeType.Percent, 60);
         Add(g, Heading("Earlier tests"), false);
+        CleanList.Empty[stressList] = "No tests yet. Each one is added here when it ends.";
         stressList.View = View.Details;
         stressList.FullRowSelect = true;
         stressList.ShowItemToolTips = true;
@@ -459,7 +457,6 @@ partial class MainForm
     void TestStressRuns(string dir, Action<string, bool> check)
     {
         Tabs.SelectedTab = stressTab;
-        SetDeep(StressIndex, true);
         Func<int, int, int, string, string> run = delegate(int kind, int secs, int choice, string extra)
         {
             PickStress(kind);
@@ -513,6 +510,5 @@ partial class MainForm
         try { using (Process x = Process.GetProcessById(id)) ended = x.WaitForExit(5000); } catch (ArgumentException) { ended = true; }
         check("closing the app ends the test", ended && !File.Exists(StressMarker) && StressResults().Last().Result == "Stopped: the app was closed");
         StressButtons();
-        SetDeep(StressIndex, false);
     }
 }

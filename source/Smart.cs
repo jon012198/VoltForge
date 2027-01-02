@@ -425,7 +425,7 @@ partial class MainForm
 {
     ComboBox smartPick = new ThemedCombo();
     ListView smartList = new ListView();
-    RichTextBox smartText = new RichTextBox();
+    StoryBox smartText = new StoryBox();
     Label smartStatus;
     Button smartUnlock;
 
@@ -455,6 +455,7 @@ partial class MainForm
             Clipboard.SetText(d.Smart.Text(d.Letter + " " + d.Model + ", firmware " + d.Firmware));
             smartStatus.Text = "Copied. Paste it anywhere with Ctrl+V. The serial number is not in it.";
         }, false), smartUnlock), false);
+        mostRows[smartList] = 8; // leaves room for the explanation below it
         smartList.View = View.Details;
         smartList.FullRowSelect = true;
         smartList.MultiSelect = false;
@@ -472,7 +473,7 @@ partial class MainForm
         smartText.Dock = DockStyle.Fill;
         smartText.MinimumSize = new Size(0, Ui.S(250));
         smartText.Height = Ui.S(250);
-        Add(g, smartText, false);
+        Add(g, smartText, true);
     }
 
     DriveView SmartDrive() { return smartPick.SelectedIndex < 0 || smartPick.SelectedIndex >= diskViews.Count ? null : diskViews[smartPick.SelectedIndex]; }

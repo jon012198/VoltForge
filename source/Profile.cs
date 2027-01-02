@@ -84,7 +84,7 @@ partial class MainForm
         "[ ] Virtualization (" + (Pc.Amd ? "SVM Mode" : "Intel VT-x") + "): leave as it is\r\n" +
         "[ ] Secure Boot: leave On\r\n" +
         (Pc.Brand == Brand.Gigabyte && Regex.IsMatch(cpuName, "[79]\\d{3}X3D") ? "[ ] X3D Turbo Mode: Off. It can help some games but slows down multitasking\r\n" : "") +
-        (Pc.UndervoltProblem(cpuName) == "" ? "[ ] Curve Optimizer: All Cores, Negative, 10. Only after it passes on the CPU undervolt page\r\n" : "") +
+        (Pc.UndervoltProblem(cpuName) == "" ? "[ ] Curve Optimizer: All Cores, Negative, 10. Only after it passes under CPU tuning, Undervolt\r\n" : "") +
         "[ ] Pump header, if you have a pump: full speed\r\n" +
         "[ ] Last: Save Profiles, to a USB drive. Then choose Back up from USB in this app\r\n"; } }
 

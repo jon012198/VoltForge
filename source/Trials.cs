@@ -131,6 +131,7 @@ partial class MainForm
     TabPage trialTab;
     TextBox trialName;
     ComboBox trialTime, trialPick;
+    Button trialDelete;
     Button trialBefore, trialAfter;
     Label trialStatus, trialVerdict;
     ListView trialList = new ListView();
@@ -151,8 +152,7 @@ partial class MainForm
         TabPage p = Page("Before and after", out g);
         Add(g, Heading("Did that change help?"), false);
         Add(g, Text_("1. Measure a game.   2. Change one thing.   3. Measure the same spot in the game again."), false);
-        trialName = new TextBox { Width = Ui.Z(330), BorderStyle = BorderStyle.FixedSingle, Font = Ui.F("Segoe UI", 11f), Margin = new Padding(3, 7, 12, 3), MaxLength = 60, AccessibleName = "What are you changing?" };
-        trialName.HandleCreated += delegate { SendMessageW(trialName.Handle, 0x1501, (IntPtr)1, "What will you change? For example: fans on Cool"); };
+        trialName = new HintBox { Hint = "What will you change? For example: fans on Cool", Width = Ui.Z(520), BorderStyle = BorderStyle.FixedSingle, Font = Ui.F("Segoe UI", 11f), Margin = new Padding(3, 7, 12, 3), MaxLength = 60, AccessibleName = "What are you changing?" };
         trialTime = Pick("How long to measure", TrialMinutes.Select(m => (object)(m + " minutes")).ToArray(), 1, delegate { });
         trialTime.Margin = new Padding(3, 8, 10, 3);
         Add(g, Row(trialName, trialTime), false);
@@ -165,16 +165,18 @@ partial class MainForm
         Add(g, Heading("Result"), false);
         trialPick = Pick("Earlier tests", new object[0], -1, delegate { ShowTrial(); });
         trialPick.Width = Ui.Z(420);
-        Add(g, Row(trialPick, Btn("Delete this one", delegate
+        trialDelete = Btn("Delete this one", delegate
         {
             if (trialNow != null) throw new Exception("Wait until the measuring is done, or stop it.");
             Trial t = ShownTrial();
             if (t == null || !Ask("Delete this test? This cannot be undone.")) return;
             trials.Remove(t); SaveTrials(); ListTrials(null);
-        }, false)), false);
+        }, false);
+        Add(g, Row(trialPick, trialDelete), false);
         trialVerdict = Text_("");
         trialVerdict.Font = Ui.F("Segoe UI Semibold", 11f);
         Add(g, trialVerdict, false);
+        CleanList.Empty[trialList] = "Measure a game before and after a change, and the difference shows here.";
         trialList.View = View.Details;
         trialList.FullRowSelect = true;
         trialList.Columns.Add("On average", Ui.Z(240));
@@ -213,6 +215,7 @@ partial class MainForm
     {
         Trial t = ShownTrial();
         bool on = trialNow != null;
+        trialDelete.Enabled = t != null;
         trialBefore.Text = on && !trialIsAfter ? "Stop" : "Measure before";
         trialAfter.Text = on && trialIsAfter ? "Stop" : "Measure after";
         trialBefore.Enabled = !on || !trialIsAfter;

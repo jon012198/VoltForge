@@ -257,7 +257,7 @@ partial class MainForm : Form
             "IN PLAIN WORDS\nGives the CPU slightly less voltage. It runs cooler, and often boosts a little higher.\n\n" +
             "WHAT THE NUMBERS MEAN\nNegative means less voltage. -10 is gentle, -20 is moderate, and -30 is where many chips become unstable.\n\n" +
             "RISK\nToo low causes crashes or errors, sometimes only when idle. Every chip is different, so go in small steps and test.\n\n" +
-            "WHERE\nTry it on the CPU undervolt page. To keep it for good, set it in the BIOS under Precision Boost Overdrive." },
+            "WHERE\nTry it under CPU tuning, Undervolt. To keep it for good, set it in the BIOS under Precision Boost Overdrive." },
         new CpuMode { Name = "Explain: PBO", AmdOnly = true, Boost = -1, Details =
             "IN PLAIN WORDS\nPrecision Boost Overdrive raises the CPU's power limits so it can boost for longer.\n\n" +
             "WORTH IT?\nOn its own it does little in games, which rarely reach the power limit. Curve Optimizer helps more.\n\n" +
@@ -265,7 +265,7 @@ partial class MainForm : Form
             "WHERE\nIn the BIOS, under Precision Boost Overdrive." }
     }.Where(m => Pc.CurveOptimizer || !m.AmdOnly).ToArray();
     ListBox modeList = new ListBox();
-    RichTextBox modeText = new RichTextBox();
+    StoryBox modeText = new StoryBox();
     Label modeStatus, liveSpeed;
     Button modeApply;
     TabPage cpuTab;
@@ -429,7 +429,7 @@ partial class MainForm : Form
         MarkNav();
         Theme.Now = ((ColorPage)Tabs.SelectedTab).Hue;
         ShowBar();
-        if (Tabs.SelectedIndex == OverviewIndex && IsDeep(OverviewIndex)) FillMore();
+        if (Tabs.SelectedIndex == OverviewIndex && moreList.Parent != null) FillMore();
         if (Tabs.SelectedTab == tempsTab || Tabs.SelectedTab == fansTab) { tempsOpened = true; UpdateTemps(); }
         if (Tabs.SelectedTab == stressTab && !stressOn) { tempsOpened = true; UpdateTemps(); StressShow(); }
         if (Tabs.SelectedTab == sessionsTab) OpenSessions();
@@ -491,6 +491,7 @@ partial class MainForm : Form
     // As tall as its rows, for short lists with something below them. Follows the window from then on.
     static readonly Dictionary<ListView, int> headers = new Dictionary<ListView, int>();
     static readonly HashSet<ListView> fitLater = new HashSet<ListView>();
+    static readonly Dictionary<ListView, int> mostRows = new Dictionary<ListView, int>(); // 14 for the others
     static void FitRows(ListView v)
     {
         v.Dock = DockStyle.Fill;
@@ -513,7 +514,9 @@ partial class MainForm : Form
         }
         Theme.FillLast(v);
         bool bar = v.Columns.Cast<ColumnHeader>().Sum(c => c.Width) > v.Width - 4; // a scroll bar below takes room too
-        int tall = headers[v] + Math.Min(14, v.Items.Count) * v.GetItemRect(0).Height + 4 + (bar ? SystemInformation.HorizontalScrollBarHeight : 0);
+        int most;
+        if (!mostRows.TryGetValue(v, out most)) most = 14;
+        int tall = headers[v] + Math.Min(most, v.Items.Count) * v.GetItemRect(0).Height + 4 + (bar ? SystemInformation.HorizontalScrollBarHeight : 0);
         if (v.Height != tall) v.Height = tall;
     }
     static Label Text_(string s)
@@ -538,7 +541,7 @@ partial class MainForm : Form
         var b = new ThemedButton { Primary = primary };
         b.Text = text;
         b.AutoSize = true;
-        b.Padding = new Padding(10, 4, 10, 4);
+        b.Padding = new Padding(Ui.S(8), 4, Ui.S(8), 4);
         b.Margin = new Padding(3, 3, 8, 8);
         b.Click += delegate
         {
@@ -567,7 +570,6 @@ partial class MainForm : Form
     {
         info.View = View.Details;
         info.FullRowSelect = true;
-        info.BorderStyle = BorderStyle.FixedSingle;
         info.ShowItemToolTips = true;
         info.Columns.Add("Item", Ui.Z(170));
         info.Columns.Add("Current", Ui.Z(400));
@@ -717,7 +719,6 @@ partial class MainForm : Form
         Add(g, deviceStatus, false);
         devices.View = View.Details;
         devices.FullRowSelect = true;
-        devices.BorderStyle = BorderStyle.FixedSingle;
         devices.ShowItemToolTips = true;
         devices.Columns.Add("Device", Ui.Z(250));
         devices.Columns.Add("Problem", Ui.Z(300));
@@ -785,7 +786,7 @@ partial class MainForm : Form
         notes.Multiline = true;
         notes.ScrollBars = ScrollBars.Vertical;
         notes.AcceptsReturn = true;
-        notes.BorderStyle = BorderStyle.FixedSingle;
+        notes.BorderStyle = BorderStyle.None;
         notes.Font = Ui.F("Consolas", 11f);
         string f = Path.Combine(UserDir, "my-bios-settings.txt");
         try { notes.Text = Disk.Read(f) ?? NotesTemplate; if (notes.TextLength > 200000) throw new IOException("The file is far too big for notes, so it is probably damaged."); }
@@ -931,17 +932,7 @@ partial class MainForm : Form
     {
         if (modeList.SelectedIndex < 0) return;
         CpuMode m = Modes[modeList.SelectedIndex];
-        modeText.Text = m.Details;
-        modeText.SelectAll(); // new text would otherwise copy the heading style
-        modeText.SelectionFont = Font;
-        modeText.SelectionColor = Theme.Text;
-        foreach (Match h in Regex.Matches(modeText.Text, "^[A-Z][A-Z ?]+$", RegexOptions.Multiline))
-        {
-            modeText.Select(h.Index, h.Length);
-            modeText.SelectionFont = Ui.F("Segoe UI Semibold", 9f);
-            modeText.SelectionColor = Theme.For(modeText).A;
-        }
-        modeText.Select(0, 0);
+        Rich(modeText, m.Details);
         modeApply.Enabled = m.Boost >= 0;
     }
 
@@ -1301,6 +1292,8 @@ partial class MainForm : Form
         CatchAll();
         if (!OneCopy.Claim(args.Length > 0 && !args.Contains("--tray"))) { if (!args.Contains("--tray")) OneCopy.ShowOther(); return 0; }
         MoveFolders();
+        if (OpenAsAdmin(args)) return 0;
+        if (NewInstall(UserDir)) Prefs.Set("tour", "open"); // stays until it was seen or skipped
         Place.ClearOld(Application.StartupPath);
         Startup.TakeOver();
         AppUpdate.Clean(Application.StartupPath);
@@ -1314,10 +1307,10 @@ partial class MainForm : Form
         f.ReadReopenArguments(args);
         string again = "";
         f.FormClosed += delegate { again = f.ReopenArguments(); f.SaveWindow(); };
-        if (!f.startHidden) f.Shown += delegate { f.BeginInvoke((Action)f.OfferMove); };
+        if (!f.startHidden) f.Shown += delegate { f.BeginInvoke((Action)delegate { f.OfferMove(); if (!f.reopen && !f.IsDisposed && Prefs.Word("tour") == "open") f.StartTour(); }); };
         Application.Run(f);
         OneCopy.Release();
-        if (f.reopen) Process.Start(f.reopenExe ?? Application.ExecutablePath, again);
+        if (f.reopen) Process.Start(f.reopenExe ?? Application.ExecutablePath, again + (adminRefused ? " --asked" : ""));
         return 0;
     }
 
@@ -1504,7 +1497,7 @@ partial class MainForm : Form
                     return Finish(dir, log, all);
                 }
                 if (only == "7") { f.TestSpeed(dir, check); return Finish(dir, log, all); }
-                if (only == "9") { f.TestTrials(dir, check); f.TestOverlay(dir, check); f.TestTune(dir, check); f.TestAppUpdate(dir, check); return Finish(dir, log, all); }
+                if (only == "9") { f.TestTrials(dir, check); f.TestOverlay(dir, check); f.TestTune(dir, check); f.TestTour(dir, check); f.TestAppUpdate(dir, check); return Finish(dir, log, all); }
                 if (only == "8") { f.TestStressRuns(dir, check); return Finish(dir, log, all); }
                 if (only == "5" || only == "6")
                 {
@@ -1599,7 +1592,7 @@ partial class MainForm : Form
                     {
                         foreach (DriveView v in f.diskViews) log.AppendLine("  SMART " + v.Letter + " " + (v.Smart == null ? "none" : v.Smart.Verdict() + " " + string.Join("; ", v.Smart.Values().Select(x => x.Id + " " + x.Name + " " + x.Value + " (" + x.Short + ")"))));
                         f.SetTab(12, 1); Application.DoEvents(); check("SMART read from the drives", f.diskViews.Any(x => x.Smart != null) && f.smartList.Items.Count >= 6 && f.smartStatus.Text.StartsWith(f.diskViews[0].Letter));
-                        check("SMART list shows 14 rows and the explanation: row " + f.smartList.GetItemRect(0) + ", list " + f.smartList.Bounds + " in " + f.smartList.ClientSize + ", text " + f.smartText.Height + ", items " + f.smartList.Items.Count + ", header " + headers[f.smartList], f.smartList.GetItemRect(Math.Min(13, f.smartList.Items.Count - 1)).Bottom <= f.smartList.ClientSize.Height && f.smartText.Height >= Ui.S(250) && f.smartText.Text.Contains("WHEN TO WORRY"));
+                        check("SMART list shows 8 rows and the explanation: row " + f.smartList.GetItemRect(0) + ", list " + f.smartList.Bounds + " in " + f.smartList.ClientSize + ", text " + f.smartText.Height + ", items " + f.smartList.Items.Count + ", header " + headers[f.smartList], f.smartList.GetItemRect(Math.Min(7, f.smartList.Items.Count - 1)).Bottom <= f.smartList.ClientSize.Height && f.smartText.Height >= Ui.S(250) && f.smartText.Text.Contains("WHEN TO WORRY"));
                         SmartItem hurt = f.smartList.Items.Cast<SmartItem>().FirstOrDefault(x => x.Is.Id == "0E");
                         if (hurt != null) { hurt.Selected = true; f.ShowSmart(); check("the chosen SMART row stays chosen", f.smartList.SelectedItems.Count == 1 && f.smartList.SelectedItems[0].Text == "0E" && f.smartText.Text.Contains("Media and Data Integrity Errors")); }
                     }
@@ -1618,6 +1611,7 @@ partial class MainForm : Form
                     Application.DoEvents();
                     var paint = Stopwatch.StartNew(); f.Refresh(); Application.DoEvents(); foreach (NavButton n in f.nav) n.Update(); log.AppendLine("  page " + i + " drawn in " + paint.ElapsedMilliseconds + " ms, menu on " + string.Join(",", f.nav.Where(n => n.Selected).Select(n => n.Name))); for (int w = 0; w < 4; w++) { System.Threading.Thread.Sleep(80); Application.DoEvents(); }
                     Shot(f, Path.Combine(dir, "page" + i + ".png"));
+                    if (i == 2) { int end = f.modeText.GetPositionFromCharIndex(f.modeText.TextLength).Y; check("no scroll bar beside a short explanation: it ends at " + end + " of " + f.modeText.ClientSize.Height, !f.modeText.Bar && end < f.modeText.ClientSize.Height); }
                 }
                     using (var d = new Dialog("Try an undervolt of -10 on all cores?\n\nSave your work first.", true))
                     using (var b = new Bitmap(1300, 800))

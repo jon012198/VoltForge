@@ -573,8 +573,8 @@ partial class MainForm
         Label rl = Text_("Reaction:"), ll = Text_("Never below:");
         rl.Margin = ll.Margin = new Padding(3, 11, 3, 3);
         fanReact.DropDownStyle = fanLeast.DropDownStyle = ComboBoxStyle.DropDownList;
-        fanReact.Width = Ui.Z(110);
-        fanLeast.Width = Ui.Z(150);
+        fanReact.Width = Ui.Z(140);
+        fanLeast.Width = Ui.Z(175);
         fanReact.Margin = fanLeast.Margin = new Padding(3, 8, 14, 3);
         fanReact.AccessibleName = "How fast the fans react";
         fanLeast.AccessibleName = "Lowest speed of the selected fan";
@@ -588,7 +588,7 @@ partial class MainForm
             SaveFans(false);
             FillTimes();
         };
-        string[] timeNames = { "Speed up after", "slow down after", "go up by", "go down by" };
+        string[] timeNames = { "Up after", "down after", "up by", "down by" };
         fanTimes = timeNames.Select((name, i) =>
         {
             int[] can = FanPlan.TimeChoices[i];

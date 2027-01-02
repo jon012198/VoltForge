@@ -14,7 +14,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// Easy and Advanced for the pages, the bar above them with the search box, and what only shows in Advanced.
+// The bar above the pages with the search box, Easy and Advanced for the two pages that need it, and the deeper parts of some pages.
 
 // Something the search box can lead to.
 class Spot
@@ -68,7 +68,7 @@ class ReadingGraph : Card
         TextRenderer.DrawText(g, facts, small, new Rectangle(Width / 2, Ui.S(8), Width / 2 - pad, line), Theme.Muted, Plain | TextFormatFlags.Right);
         float bottom = low >= 0 ? Math.Max(0, low - room) : low - room, top = high + room;
         int left = Ui.S(82);
-        var plot = new Rectangle(left, Ui.S(36), Math.Max(20, Width - left - pad), Math.Max(20, Height - Ui.S(66)));
+        var plot = new Rectangle(left, Ui.S(44), Math.Max(20, Width - left - pad), Math.Max(20, Height - Ui.S(74)));
         Func<float, float> Y = v => plot.Bottom - (v - bottom) * plot.Height / (top - bottom);
         Func<DateTime, float> X = t => plot.Left + (float)((t - from).TotalSeconds / (Minutes * 60.0)) * plot.Width;
         using (var grid = new Pen(Theme.Mix(Theme.Field, Theme.Border, 0.7f)))
@@ -146,20 +146,22 @@ partial class MainForm
         PageOpened();
     }
 
-    // Which rows belong to Advanced. Called when all pages exist.
+    // Something extra that the simple view leaves out. It has a tab of its own, so it needs no switch.
+    void Extra(string id, int page, string name, string note, params Control[] parts)
+    {
+        Part(id, page, name, note, parts);
+        looks[looks.Count - 1].Simple = false;
+    }
+
+    // Easy and Advanced only where Advanced brings a lot at once. Called when all pages exist.
     void DeepLooks()
     {
-        Deep(OverviewIndex, "Memory sticks, Windows, network and more about your PC", Section(OverviewIndex, 1).Take(2).ToArray());
-        Deep(1, "A graph of any reading, and saving them for Excel", tempsDeep);
-        Deep(2, "Your own boost and speed values", ownRows);
-        Deep(3, "A level for each core by itself", uvDeep);
-        Deep(6, "Old drivers you can clear out", Section(6, 2));
+        Extra("overview.more", OverviewIndex, "More details", "Memory sticks, Windows, network and more about your PC", Section(OverviewIndex, 1).Take(2).ToArray());
+        Extra("temps.graph", 1, "Graph", "A graph of any reading, and saving them for Excel", tempsDeep);
+        Extra("modes.own", 2, "Your own values", "Your own boost and speed values", ownRows);
+        Extra("undervolt.cores", 3, "Each core", "A level for each core by itself", uvDeep);
         Deep(8, "The sliders, fine steps and the card's BIOS", gpuBios, gpuCore, gpuMemory, gpuPower, gpuCap);
-        Deep(12, "Every health value (SMART) of a drive", Section(12, 1));
-        Deep(SettingsIndex, "More limits, alert times, reading speed and the log", settingsDeep.ToArray());
-        Deep(15, "Change one setting at a time, and all groups of settings", valuePick.Parent);
         Deep(16, "Curves, reaction times and settings for each fan", fanDeep);
-        Deep(StressIndex, "How each part is tested, and the heat limits", stressDeep);
         foreach (Look l in looks.Where(x => x.Page != null && !deepIds.ContainsValue(x.Id)))
             if (looks.Any(d => deepIds.ContainsValue(d.Id) && l.Parts.All(c => d.Parts.Contains(c)))) l.Note += ". Shows in Advanced";
     }
@@ -168,10 +170,6 @@ partial class MainForm
     void ApplyDeep()
     {
         gpuFine.Visible = IsDeep(8);
-        bool games = IsDeep(15);
-        gameShow.Visible = gameSync.Visible = games;
-        if (!games && gameShow.SelectedIndex > 0) gameShow.SelectedIndex = 0;
-        if (IsDeep(OverviewIndex) && Tabs.SelectedIndex == OverviewIndex) FillMore();
         ShowBar();
     }
 
@@ -189,8 +187,6 @@ partial class MainForm
         easyButton.Parent.Invalidate(true); // each group of pages has its own color
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr w, int m, IntPtr a, string text);
-
     Control BuildBar()
     {
         var bar = new TableLayoutPanel { Dock = DockStyle.Top, Height = Ui.S(50), ColumnCount = 4, RowCount = 1, Padding = new Padding(16, 8, 22, 0) };
@@ -199,8 +195,7 @@ partial class MainForm
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        find = new TextBox { Width = Ui.Z(330), BorderStyle = BorderStyle.FixedSingle, Font = Ui.F("Segoe UI", 11f), Margin = new Padding(3, 4, 3, 3), AccessibleName = "Find a page or setting", MaxLength = 60 };
-        find.HandleCreated += delegate { SendMessageW(find.Handle, 0x1501, (IntPtr)1, "Find a page or setting (Ctrl+F)"); };
+        find = new HintBox { Hint = "Find a page or setting (Ctrl+F)", Width = Ui.Z(330), BorderStyle = BorderStyle.FixedSingle, Font = Ui.F("Segoe UI", 11f), Margin = new Padding(3, 4, 3, 3), AccessibleName = "Find a page or setting", MaxLength = 60 };
         easyButton = (ThemedButton)Btn("Easy", delegate { SetDeep(Tabs.SelectedIndex, false); }, true);
         deepButton = (ThemedButton)Btn("Advanced", delegate { SetDeep(Tabs.SelectedIndex, true); }, false);
         easyButton.Margin = new Padding(3, 0, 3, 3);
@@ -234,7 +229,7 @@ partial class MainForm
     }
 
     // ---------- the search box ----------
-    string PageName(int page) { return nav.First(b => b.Name == page.ToString()).Text; }
+    string PageName(int page) { Family f = FamilyOf(page); return f == null ? PageText(page) : f.Name; }
 
     // Read from the pages themselves, so whatever is added later can be found too.
     List<Spot> Spots()
@@ -244,7 +239,7 @@ partial class MainForm
         {
             Look about = looks.FirstOrDefault(x => x.Id == "page:" + i);
             string name = PageName(i);
-            l.Add(new Spot { Text = name, PageName = name, Page = i, Words = about == null ? "" : about.Note });
+            l.Add(new Spot { Text = PageText(i), PageName = name, Page = i, Words = about == null ? "" : about.Note });
             foreach (Control c in GridOf(i).Everything()) Collect(c, i, name, l);
             TabSet t = TabsOf(i);
             if (t != null) for (int k = 0; k < t.Names.Length; k++) l.Add(new Spot { Text = t.Names[k], Words = "tab", PageName = name, Page = i, At = t.Own(k)[0] });
@@ -300,7 +295,7 @@ partial class MainForm
         PageGrid g = GridOf(s.Page);
         Control row = s.At;
         while (row.Parent != null && row.Parent != g) row = row.Parent; // the row of the page it is on, also when that is hidden
-        if (DeepParts(s.Page).Contains(row) || s.At == gameShow || s.At == gameSync || s.At == gpuFine) SetDeep(s.Page, true);
+        if (DeepParts(s.Page).Contains(row) || s.At == gpuFine) SetDeep(s.Page, true);
         ShowTabOf(s.Page, row);
         g.ShowChild(row);
         if (s.Item != null && s.Item.ListView == temps) { temps.SelectedItems.Clear(); s.Item.Selected = true; s.Item.EnsureVisible(); }
@@ -411,7 +406,7 @@ partial class MainForm
     {
         Add(g, graph, true);
         g.RowStyles[g.RowCount - 1] = new RowStyle(SizeType.Percent, 60);
-        Label t = Text_("Show:");
+        Label t = Text_("Reading:");
         t.Margin = new Padding(3, 11, 3, 3);
         ComboBox span = Pick("Time in the graph", Spans.Select(x => (object)(x + " minutes")).ToArray(), 1, delegate(int i) { graph.Minutes = Spans[i]; graph.Invalidate(); });
         span.Margin = new Padding(3, 8, 12, 3);
@@ -429,6 +424,7 @@ partial class MainForm
         temps.HideSelection = false;
         temps.MultiSelect = true;
         temps.SelectedIndexChanged += delegate { ShowGraph(); };
+        temps.ItemActivate += delegate { OpenGraph(); };
     }
 
     void ShowGraph()
@@ -436,6 +432,15 @@ partial class MainForm
         Row_ r = temps.SelectedItems.Count == 0 ? null : rows.FirstOrDefault(x => x.Item == temps.SelectedItems[0]);
         if (r == null && graph.Name_ != "") { graph.Invalidate(); return; } // stays on the last one
         ShowReading(r ?? rows.First(x => x.Name == "GPU temperature"));
+    }
+
+    // From a reading in the list to its line.
+    void OpenGraph()
+    {
+        if (temps.SelectedItems.Count == 0) return;
+        Row_ r = rows.First(x => x.Item == temps.SelectedItems[0]);
+        SetTab(1, 1);
+        ShowReading(r);
     }
 
     void ShowReading(Row_ r)
@@ -580,7 +585,7 @@ partial class MainForm
             Label l = Text_("Core " + (i + 1));
             l.Margin = new Padding(3, 8, 3, 3);
             ComboBox c = Pick("Core " + (i + 1), can.Select(v => (object)v.ToString()).ToArray(), Array.IndexOf(can, now[i]), delegate { });
-            c.Width = Ui.Z(72);
+            c.Width = Ui.Z(95);
             c.Margin = new Padding(3, 5, 14, 3);
             uvPicks.Add(c);
             FlowLayoutPanel both = Row(l, c); // a label never ends up on another line than its box
@@ -615,17 +620,18 @@ partial class MainForm
                 if (deep) deepButton.PerformClick();
                 if (i == 3) ShowCores(new[] { -10, -10, -30, 0, -10, -10, -10, -10 });
                 if (i == 8) { GpuOpen(); var sw = System.Diagnostics.Stopwatch.StartNew(); while ((gpuLast == null || gpuReading) && sw.ElapsedMilliseconds < 5000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } }
-                if (i == 0 && deep) { var sw = System.Diagnostics.Stopwatch.StartNew(); while (moreList.Items.Count == 0 && sw.ElapsedMilliseconds < 9000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } }
+                if (i == 0 && deep) { SetTab(0, 2); var sw = System.Diagnostics.Stopwatch.StartNew(); while (moreList.Items.Count == 0 && sw.ElapsedMilliseconds < 9000) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } }
                 if (i == 1 && deep) { Row_ r = rows.First(x => x.Name == "GPU temperature"); r.Past.Clear(); for (int k = 500; k > 0; k--) Remember(r, 55 + 8 * (float)Math.Sin(k / 40.0), DateTime.Now.AddSeconds(-1.7 * k)); r.Item.Selected = true; }
                 Application.DoEvents();
-                Shot(this, Path.Combine(dir, (deep ? "deep" : "easy") + i + ".png"));
+                if (deep || i == 8 || i == 16) Shot(this, Path.Combine(dir, (deep ? "deep" : "easy") + i + ".png"));
+                if (i == 0) SetTab(0, 0);
                 Control[] parts = DeepParts(i);
                 bool two = deepIds.ContainsKey(i);
                 if (easyButton.Visible != two || (two && (deep ? !deepButton.Primary : !easyButton.Primary))) wrong.Add(Tabs.SelectedTab.Text + " buttons");
                 Dictionary<Control, int> all = OnPage(GridOf(i));
                 if (parts.Any(c => all.ContainsKey(c) != deep)) wrong.Add(Tabs.SelectedTab.Text + " rows");
             }
-        check("easy and advanced on " + deepIds.Count + " pages: " + string.Join(", ", wrong), wrong.Count == 0 && deepIds.Count == 11);
+        check("easy and advanced on " + deepIds.Count + " pages: " + string.Join(", ", wrong), wrong.Count == 0 && deepIds.Keys.OrderBy(k => k).SequenceEqual(new[] { 8, 16 }));
         check("more about the PC: " + string.Join("; ", moreList.Items.Cast<ListViewItem>().Select(x => x.Text)), moreList.Items.Count >= 5 && moreList.Items.Cast<ListViewItem>().Any(x => x.Text == "Memory stick"));
         check("the graph follows the selected reading", graph.Name_ == "GPU temperature" && graph.Data.Count > 100);
         string csv = ReadingsCsv(rows);
@@ -639,7 +645,7 @@ partial class MainForm
 
         spots = Spots();
         var gone = new List<string>();
-        foreach (var x in new[] { new[] { "never below", "Fans" }, new[] { "undervolt", "CPU undervolt" }, new[] { "alert limits", "Settings" }, new[] { "vrm", "Temps and power" }, new[] { "recycle", "Storage" }, new[] { "g-sync", "Game settings" }, new[] { "core speed", "GPU tuning" }, new[] { "text size", "Customize" }, new[] { "FAN CURVES", "Fans" }, new[] { "memory", "" } })
+        foreach (var x in new[] { new[] { "never below", "Fans" }, new[] { "undervolt", "CPU tuning" }, new[] { "alert limits", "Settings" }, new[] { "vrm", "Temps and power" }, new[] { "recycle", "Storage" }, new[] { "g-sync", "GPU tuning" }, new[] { "core speed", "GPU tuning" }, new[] { "text size", "Settings" }, new[] { "boot order", "BIOS" }, new[] { "stress test", "Test and compare" }, new[] { "FAN CURVES", "Fans" }, new[] { "memory", "" } })
         {
             find.Text = x[0]; Application.DoEvents();
             var hit = found.SelectedItem as Spot;

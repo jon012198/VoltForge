@@ -360,7 +360,7 @@ partial class MainForm
     ComboBox gamePick = new ThemedCombo(), goalPick = new ThemedCombo(), valuePick = new ThemedCombo(), gameShow = new ThemedCombo();
     List<SettingRow> gameRows = new List<SettingRow>(); // every setting, also those the list does not show now
     ListView gameList = new ListView();
-    RichTextBox gameText = new RichTextBox();
+    StoryBox gameText = new StoryBox();
     Label gameStatus;
     Button gameSync, gameBest, gameUndo, gameUse, gameStandard;
     bool gamesOpened, gamesBusy;

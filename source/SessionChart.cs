@@ -104,11 +104,13 @@ class SessionChart : Card
             return;
         }
         int x = pad;
+        Func<string, int> wide = s => TextRenderer.MeasureText(g, s, small, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + Ui.S(4);
+        bool peaks = have.Sum(i => wide(view.Names[i] + "  " + Peak(view.Lines[i])) + Ui.S(46)) - Ui.S(24) <= Width - 2 * pad; // in a narrow chart only the names
         foreach (int i in have)
         {
             using (var p = new Pen(Inks[view.Ink[i]], Ui.S(3))) g.DrawLine(p, x, Ui.S(18), x + Ui.S(16), Ui.S(18));
-            string t = view.Names[i] + "  " + Peak(view.Lines[i]);
-            int w = TextRenderer.MeasureText(g, t, small, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + Ui.S(4);
+            string t = view.Names[i] + (peaks ? "  " + Peak(view.Lines[i]) : "");
+            int w = wide(t);
             TextRenderer.DrawText(g, t, small, new Rectangle(x + Ui.S(22), Ui.S(8), w, row), Theme.Text, Plain);
             x += w + Ui.S(46);
         }

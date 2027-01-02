@@ -469,7 +469,7 @@ partial class MainForm
         TempsShowRow(g);
         temps.View = View.Details;
         temps.FullRowSelect = true;
-        temps.BorderStyle = BorderStyle.FixedSingle;
+        temps.ShowItemToolTips = true;
         temps.Columns.Add("Sensor", Ui.Z(215));
         temps.Columns.Add("Now", Ui.Z(114));
         temps.Columns.Add("Lowest", Ui.Z(114));
@@ -600,7 +600,7 @@ partial class MainForm
             if (tag != null) hot.Add(x.Name);
             if ((x.Item.Tag as string) != tag) { x.Item.Tag = tag; Theme.Paint(x.Item); }
         }
-        if (Tabs.SelectedTab == tempsTab && IsDeep(1)) ShowGraph();
+        if (Tabs.SelectedTab == tempsTab && graph.Parent != null) ShowGraph();
         float? water = Board(r, waterKey);
         SetTile(cpuTile, r.CpuTemp, CpuLimit - 5, CpuLimit + 2, Join(Part(r.CpuPower, " W"), Part(r.CpuClock, " MHz"), Part(r.CpuLoad, "% load")));
         SetTile(gpuTile, r.GpuTemp, GpuLimit - 8, GpuLimit, Join(Part(r.GpuPower, " W"), Part(r.GpuClock, " MHz"), Part(r.GpuLoad, "% load")));

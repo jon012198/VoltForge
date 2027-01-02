@@ -38,6 +38,23 @@ class PageTab : Button
     }
 }
 
+// Pages that belong together: one place in the menu, and the tabs of all of them in one strip.
+class Family
+{
+    public string Name;
+    public int Icon;    // the page whose picture it has
+    public int[] Pages; // in the order of their tabs
+    public int Last = -1; // the one that was open last
+}
+
+class TabLink
+{
+    public TabSet Set;
+    public int Tab;
+    public PageTab Button;
+    public bool On;
+}
+
 // The tabs of one page. Rows that are in none of them show on every tab, and a row can be in more than one.
 class TabSet
 {
@@ -49,6 +66,7 @@ class TabSet
     public bool[] Can;
     public PageTab[] Buttons;
     public FlowLayoutPanel Strip;
+    public List<TabLink> Links = new List<TabLink>(); // everything in the strip, also the tabs of its family
 
     public Control[] All { get { return Rows.SelectMany(x => x).Distinct().ToArray(); } }
     // What only this tab has.
@@ -58,6 +76,54 @@ class TabSet
 partial class MainForm
 {
     readonly List<TabSet> tabSets = new List<TabSet>();
+
+    readonly Family[] families =
+    {
+        new Family { Name = "GPU tuning", Icon = 8, Pages = new[] { 8, 15 } },
+        new Family { Name = "CPU tuning", Icon = 3, Pages = new[] { 2, 3 } },
+        new Family { Name = "Test and compare", Icon = StressIndex, Pages = new[] { StressIndex, TrialIndex } },
+        new Family { Name = "BIOS", Icon = 5, Pages = new[] { 5, 7, 4 } },
+        new Family { Name = "Drivers", Icon = 6, Pages = new[] { 6, 9 } },
+        new Family { Name = "Settings", Icon = SettingsIndex, Pages = new[] { SettingsIndex, CustomizeIndex } }
+    };
+    Family FamilyOf(int page) { return families.FirstOrDefault(f => f.Pages.Contains(page)); }
+
+    // All tabs of a family in the strip of each of its pages, so it looks like one page.
+    void LinkTabs()
+    {
+        foreach (TabSet t in tabSets)
+        {
+            Family f = FamilyOf(t.Index);
+            foreach (TabSet u in f == null ? new[] { t } : f.Pages.Select(p => TabsOf(p)).ToArray())
+                for (int i = 0; i < u.Names.Length; i++)
+                {
+                    var link = new TabLink { Set = u, Tab = i, Button = u == t ? t.Buttons[i] : new PageTab { Text = u.Names[i], Font = Ui.F("Segoe UI Semibold", 10f) } };
+                    if (u != t) link.Button.Click += delegate { Go(link); };
+                    t.Links.Add(link);
+                    t.Strip.Controls.Add(link.Button);
+                }
+        }
+    }
+
+    void Go(TabLink x)
+    {
+        SetTab(x.Set.Index, x.Tab);
+        Tabs.SelectedIndex = x.Set.Index;
+    }
+
+    // Which tabs a strip offers now. A page that was hidden in Customize takes its tabs along, unless it is the open one.
+    void MarkTabs(TabSet t)
+    {
+        foreach (TabLink x in t.Links)
+        {
+            x.On = x.Set.Can[x.Tab] && (x.Set == t || Shows("page:" + x.Set.Index));
+            x.Button.Visible = x.On;
+            x.Button.On = x.Set == t && x.Tab == t.Now;
+            x.Button.AccessibleName = x.Button.Text + (x.Button.On ? ", chosen" : "");
+            x.Button.Invalidate();
+        }
+        t.Strip.Visible = t.Links.Count(x => x.On) > 1;
+    }
 
     TabSet TabsOf(int page) { return tabSets.FirstOrDefault(t => t.Index == page); }
 
@@ -77,18 +143,20 @@ partial class MainForm
             b.Click += delegate { SetTab(page, i); };
             return b;
         }).ToArray();
-        t.Strip.Controls.AddRange(t.Buttons);
         t.Page.Parent.Controls.Add(t.Strip); // added after the page, so it takes its space first
         tabSets.Add(t);
     }
+
+    // A page with a single tab, for in a family.
+    void Whole(int page, string name) { PageGrid g = GridOf(page); Split(page, name, g.Controls.Cast<Control>().OrderBy(c => g.GetRow(c)).ToArray()); }
 
     // Called once, when all pages exist and nothing is hidden yet.
     void SetupTabs()
     {
         Split(OverviewIndex, "To do", RowsOf(findingsTitle, findings), "Your PC", Section(OverviewIndex, 0), "More details", Section(OverviewIndex, 1).Take(2).ToArray());
-        Split(1, "Readings", RowsOf(temps, tempsShow), "Graph", tempsDeep);
+        Split(1, "Readings", RowsOf(tempsPins, temps, tempsShow), "Graph", tempsDeep);
         Split(2, "Modes", RowsOf(modeList, modeApply), "Your own values", ownRows);
-        Split(3, "All cores", Section(3, 0).Except(RowsOf(uvStatus, uvTemp, uvCores, uvCheck)).ToArray(), "Auto tune", Section(3, 1), "Each core", uvDeep);
+        Split(3, "Undervolt", Section(3, 0).Except(RowsOf(uvStatus, uvTemp, uvCores, uvCheck)).ToArray(), "Auto tune", Section(3, 1), "Each core", uvDeep);
         Split(6, "Problems", Section(6, 0), "Safety copy", Section(6, 1), "Old drivers", Section(6, 2));
         Split(7, "Back up and restore", Section(7, 0), "Your notes", Section(7, 1));
         Split(8, "Tune", RowsOf(gpuPreset, gpuCore, gpuMemory, gpuPower, gpuCap, LastRowOf(8, gpuCap)), "How it works", RowsOf(gpuHelp));
@@ -96,10 +164,14 @@ partial class MainForm
         Split(12, "Drives", Section(12, 0), "Drive health", Section(12, 1), "Clean up", Section(12, 2), "What takes up space", Section(12, 3));
         Split(SettingsIndex, "Alerts", Section(SettingsIndex, 0), "Recording", Section(SettingsIndex, 1), "Background", Section(SettingsIndex, 2), "Your files", Section(SettingsIndex, 3), "About and updates", Section(SettingsIndex, 4));
         Split(16, "Your fans", RowsOf(fanModes[0], fanModeNote, fanList, fanSetup, fanGame), "Selected fan", RowsOf(fanList, fanSetup, fanWhy, fanFollow, fanFixed), "Curves", RowsOf(fanReact, curvePick, fanGraph));
-        Split(CustomizeIndex, "What you see", Section(CustomizeIndex, 0), "Start and colors", Section(CustomizeIndex, 1));
-        Split(StressIndex, "Test", Section(StressIndex, 0), "Earlier tests", Section(StressIndex, 1));
-        Split(TrialIndex, "Measure", Section(TrialIndex, 0), "Result", Section(TrialIndex, 1));
+        Split(CustomizeIndex, "Customize", Section(CustomizeIndex, 0), "Start and colors", Section(CustomizeIndex, 1));
+        Split(StressIndex, "Stress test", Section(StressIndex, 0), "Earlier tests", Section(StressIndex, 1));
+        Split(TrialIndex, "Before and after", Section(TrialIndex, 0), "Result", Section(TrialIndex, 1));
         Split(OverlayIndex, "On and place", Section(OverlayIndex, 0), "What it shows", Section(OverlayIndex, 1));
+        Whole(4, "Boot order");
+        Whole(5, "Update BIOS");
+        Whole(15, "Game settings");
+        LinkTabs();
         if (cpuTuner != null && !cpuTuner.Finished) TabsOf(3).Wish = 1; // it is waiting to go on
     }
 
@@ -119,15 +191,8 @@ partial class MainForm
         int now = t.Can[t.Wish] ? t.Wish : Math.Max(0, Array.IndexOf(t.Can, true));
         if (now != t.Now) t.Page.AutoScrollPosition = Point.Empty;
         t.Now = now;
-        for (int i = 0; i < t.Buttons.Length; i++)
-        {
-            PageTab b = t.Buttons[i];
-            b.Visible = t.Can[i];
-            b.On = i == now;
-            b.AccessibleName = b.Text + (b.On ? ", chosen" : "");
-            b.Invalidate();
-        }
-        t.Strip.Visible = t.Can.Count(x => x) > 1;
+        Family kin = FamilyOf(t.Index);
+        foreach (TabSet s in tabSets.Where(x => x == t || (kin != null && kin.Pages.Contains(x.Index)))) MarkTabs(s);
         Control[] all = t.All, on = t.Rows[now].Where(c => !off.Contains(c)).ToArray();
         t.Page.SuspendLayout();
         t.Page.ShowRows(all.Except(on).ToArray(), false);
@@ -161,10 +226,10 @@ partial class MainForm
     bool StepTab(int step)
     {
         TabSet t = TabsOf(Tabs.SelectedIndex);
-        if (t == null || t.Can.Count(x => x) < 2) return false;
-        int i = t.Now;
-        do i = (i + step + t.Names.Length) % t.Names.Length; while (!t.Can[i]);
-        SetTab(t.Index, i);
+        if (t == null) return false;
+        List<TabLink> can = t.Links.Where(x => x.On).ToList();
+        if (can.Count < 2) return false;
+        Go(can[(can.FindIndex(x => x.Set == t && x.Tab == t.Now) + step + can.Count) % can.Count]);
         return true;
     }
 
@@ -221,18 +286,44 @@ partial class MainForm
                 Application.DoEvents();
                 if (t.Now != i || t.Buttons.Count(b => b.On) != 1) wrong.Add(name + " does not open " + t.Names[i]);
                 if (t.All.Any(c => t.Page.Controls.Contains(c) != t.Rows[i].Contains(c))) wrong.Add(name + ", " + t.Names[i] + " shows the wrong rows");
-                if (t.Strip.Bottom > t.Page.Top + 1 || t.Buttons.Max(b => b.Bottom) > t.Strip.Height) wrong.Add(name + " strip is in the way");
+                if (t.Strip.Bottom > t.Page.Top + 1 || t.Links.Max(x => x.Button.Bottom) > t.Strip.Height) wrong.Add(name + " strip is in the way");
                 Shot(this, System.IO.Path.Combine(dir, "tab" + t.Index + "-" + i + ".png"));
             }
             t.Buttons[0].PerformClick();
         }
-        check(tabSets.Count + " pages with tabs: " + string.Join(", ", wrong), wrong.Count == 0 && tabSets.Count == 15);
+        check(tabSets.Count + " pages with tabs: " + string.Join(", ", wrong), wrong.Count == 0 && tabSets.Count == 18);
+        var lost = new List<string>();
+        foreach (Family f in families)
+        {
+            NavButton b = nav.First(x => x.Pages == f.Pages);
+            Tabs.SelectedIndex = 1;
+            foreach (int p in f.Pages)
+            {
+                Tabs.SelectedIndex = f.Pages[0];
+                TabLink[] open = TabsOf(f.Pages[0]).Links.Where(x => x.On).ToArray();
+                if (open.Length != f.Pages.Sum(x => TabsOf(x).Names.Length)) lost.Add(f.Name + " has " + open.Length + " tabs");
+                foreach (TabLink x in open.Where(x => x.Set.Index == p))
+                {
+                    Tabs.SelectedIndex = f.Pages[0]; x.Button.PerformClick(); Application.DoEvents();
+                    if (Tabs.SelectedIndex != p || TabsOf(p).Now != x.Tab || TabsOf(p).Links.Count(y => y.Button.On) != 1) lost.Add(f.Name + " does not open " + x.Button.Text);
+                    if (!b.Selected || nav.Count(y => y.Selected) != 1) lost.Add(f.Name + " is not marked in the menu on " + x.Button.Text);
+                }
+            }
+            int left = Tabs.SelectedIndex;
+            Tabs.SelectedIndex = 1; b.PerformClick();
+            if (Tabs.SelectedIndex != left) lost.Add(f.Name + " does not open where it was left");
+            foreach (int p in f.Pages) SetTab(p, 0);
+        }
+        check(families.Length + " pages made of more: " + string.Join(", ", lost), lost.Count == 0 && nav.SelectMany(x => x.Pages).OrderBy(x => x).SequenceEqual(Enumerable.Range(0, Tabs.TabCount)));
         check("tabs open quickly, the slowest is " + slow + " with " + slowest + " ms", slowest < 1000);
         Tabs.SelectedIndex = SettingsIndex;
         Message none = new Message();
         ProcessCmdKey(ref none, Keys.Control | Keys.PageDown); bool next = TabsOf(SettingsIndex).Now == 1;
         ProcessCmdKey(ref none, Keys.Control | Keys.PageUp); ProcessCmdKey(ref none, Keys.Control | Keys.PageUp);
-        check("Ctrl+Page Down and Up go through the tabs, and around", next && TabsOf(SettingsIndex).Now == 4 && Tabs.SelectedIndex == SettingsIndex);
+        bool around = Tabs.SelectedIndex == CustomizeIndex && TabsOf(CustomizeIndex).Now == 1;
+        ProcessCmdKey(ref none, Keys.Control | Keys.PageDown);
+        check("Ctrl+Page Down and Up go through the tabs, and around", next && around && TabsOf(SettingsIndex).Now == 0 && Tabs.SelectedIndex == SettingsIndex);
+        SetTab(CustomizeIndex, 0);
         SetTab(SettingsIndex, 0);
         UseView("usual");
         SetTab(16, 2);
@@ -242,7 +333,9 @@ partial class MainForm
         UseView("usual");
         SetTab(16, 0);
         Tabs.SelectedIndex = 1;
-        SetDeep(1, true);
+        check("Temps shows everything without a switch", !easyButton.Visible && !deepButton.Visible && TabsOf(1).Can.All(x => x));
+        temps.SelectedItems.Clear(); rows.First(r => r.Name == "GPU load").Item.Selected = true; OpenGraph();
+        check("from a reading to its graph", graph.Parent != null && graph.Name_ == "GPU load");
         SetTab(1, 1);
         graphPick.SelectedIndex = rows.FindIndex(r => r.Name == "GPU power");
         ShowGraph();

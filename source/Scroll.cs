@@ -16,16 +16,110 @@ using System.Windows.Forms;
 class TextLabel : Label
 {
     readonly Dictionary<Size, Size> sizes = new Dictionary<Size, Size>();
+    Padding around;
+    bool folded;
+
+    // Without text it takes no room at all, so there are no odd gaps on a page.
+    void Fold()
+    {
+        if (!AutoSize || Parent == null || folded == (Text == "")) return;
+        folded = !folded;
+        if (folded) { around = Margin; Margin = Padding.Empty; } else Margin = around;
+    }
+
     public override Size GetPreferredSize(Size room)
     {
+        if (Text == "") return Size.Empty;
         Size s;
         if (sizes.TryGetValue(room, out s)) return s;
         if (sizes.Count > 50) sizes.Clear();
         return sizes[room] = base.GetPreferredSize(room);
     }
-    protected override void OnTextChanged(EventArgs e) { sizes.Clear(); base.OnTextChanged(e); }
+    protected override void OnTextChanged(EventArgs e) { sizes.Clear(); Fold(); base.OnTextChanged(e); }
+    protected override void OnParentChanged(EventArgs e) { Fold(); base.OnParentChanged(e); }
     protected override void OnFontChanged(EventArgs e) { sizes.Clear(); base.OnFontChanged(e); }
     protected override void OnPaddingChanged(EventArgs e) { sizes.Clear(); base.OnPaddingChanged(e); }
+}
+
+// An explanation with headings in capitals. Windows throws the styles away when the font or color is set again, so they are put back.
+class StoryBox : RichTextBox
+{
+    bool busy;
+
+    public void Story()
+    {
+        if (busy || TextLength == 0) return;
+        busy = true;
+        int at = SelectionStart;
+        SelectAll(); // new text would otherwise copy the heading style
+        SelectionFont = Font;
+        SelectionColor = Theme.Text;
+        foreach (System.Text.RegularExpressions.Match h in System.Text.RegularExpressions.Regex.Matches(Text, "^[A-Z][A-Z ?]+$", System.Text.RegularExpressions.RegexOptions.Multiline))
+        {
+            Select(h.Index, h.Length);
+            SelectionFont = Ui.F("Segoe UI Semibold", 10f);
+            SelectionColor = Theme.For(this).A;
+        }
+        Select(at, 0);
+        busy = false;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, IntPtr b);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr w, int what);
+    public bool Bar { get { return (GetWindowLongW(Handle, -16) & 0x200000) != 0; } } // it shows a scroll bar
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ValidateRect(IntPtr w, IntPtr all);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool InvalidateRect(IntPtr w, ref Edges part, bool erase);
+    public static bool Plain; // the way Windows draws it, for the test
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Edges { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Sheet { public IntPtr Dc, Target; public Edges Part, Page; public int From, To; }
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr GetEdges(IntPtr w, int m, IntPtr a, out Edges e);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr Format(IntPtr w, int m, IntPtr a, ref Sheet s);
+
+    // The same text as on the screen, drawn the way it would go to a printer: in 1/1440 of an inch.
+    void Say(IntPtr dc, float dpi)
+    {
+        Edges e;
+        GetEdges(Handle, 0xB2, IntPtr.Zero, out e);
+        int first = GetCharIndexFromPosition(new Point(e.Left + 1, e.Top + 1));
+        first = GetFirstCharIndexFromLine(GetLineFromCharIndex(first));
+        int top = GetPositionFromCharIndex(first).Y;
+        float x = 1440f / dpi;
+        var s = new Sheet { Dc = dc, Target = dc, From = first, To = -1 };
+        s.Part = new Edges { Left = (int)(e.Left * x), Top = (int)(top * x), Right = (int)(e.Right * x), Bottom = (int)(Math.Max(e.Bottom, top + 1) * x) };
+        s.Page = new Edges { Left = 0, Top = s.Part.Top, Right = (int)(ClientSize.Width * x), Bottom = s.Part.Bottom };
+        Format(Handle, 0x439, (IntPtr)1, ref s);
+        SendMessage(Handle, 0x439, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    // By itself it wipes its place first and then draws line by line.
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x14 && !Plain) { m.Result = (IntPtr)1; return; }
+        if (m.Msg == 0x0F && m.WParam == IntPtr.Zero && !Plain)
+        {
+            // Its own drawing also brings the scroll bar up to date, so it still gets one dot to draw.
+            var dot = new Edges { Right = 1, Bottom = 1 };
+            ValidateRect(Handle, IntPtr.Zero);
+            InvalidateRect(Handle, ref dot, false);
+            base.WndProc(ref m);
+            Invalidate();
+            OneGo.Paint(this, ClientRectangle, g =>
+            {
+                g.Clear(BackColor);
+                float dpi = g.DpiX;
+                IntPtr dc = g.GetHdc();
+                try { Say(dc, dpi); } finally { g.ReleaseHdc(dc); }
+            });
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Story(); }
+    protected override void OnForeColorChanged(EventArgs e) { base.OnForeColorChanged(e); Story(); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Story(); }
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (Visible) Story(); }
 }
 
 class PageGrid : TableLayoutPanel

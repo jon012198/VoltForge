@@ -174,7 +174,6 @@ partial class MainForm
         parts.HideSelection = false;
         parts.CheckBoxes = true;
         parts.ShowItemToolTips = true;
-        parts.BorderStyle = BorderStyle.FixedSingle;
         parts.Columns.Add("Part", Ui.Z(400));
         parts.Columns.Add("You have", Ui.Z(170));
         parts.Columns.Add("Newest", Ui.Z(180));

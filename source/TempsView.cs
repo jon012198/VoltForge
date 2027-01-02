@@ -88,12 +88,14 @@ partial class MainForm
         right.Items.Add("Show only this", null, Guard(OnlySelected));
         right.Items.Add("Hide", null, Guard(HideSelected));
         right.Items.Add("Back to the usual readings", null, Guard(delegate { SetTempsView(0); }));
+        right.Items.Add("Show its graph", null, Guard(OpenGraph));
         right.Opening += delegate(object o, System.ComponentModel.CancelEventArgs e)
         {
             int n = temps.SelectedItems.Count;
             right.Items[0].Text = n > 1 ? "Show only these " + n : "Show only this";
             right.Items[0].Visible = right.Items[1].Visible = n > 0;
             right.Items[2].Visible = TempsView != 0;
+            right.Items[3].Visible = n == 1;
             e.Cancel = n == 0 && TempsView == 0;
         };
         temps.ContextMenuStrip = right;

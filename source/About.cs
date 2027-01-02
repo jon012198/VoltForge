@@ -28,10 +28,25 @@ class Release
 // For every update: raise Version and add a Release on top. The self-test fails when the two do not match.
 static class About
 {
-    public const string Version = "2.5";
+    public const string Version = "2.6";
 
     public static readonly Release[] Log =
     {
+        new Release { Version = "2.6", Day = "2027-01-02", Changes = new[]
+        {
+            "A much shorter menu: 14 places instead of 21. What belongs together is one page with tabs now. CPU tuning has the modes and the undervolt, GPU tuning has the game settings, Test and compare has the stress test and before and after, BIOS has updates, profile and boot order, Drivers has the driver updates, and Settings has Customize. Nothing is gone.",
+            "New: a short tour shows you around on a new install. You can also start it in Settings, About and updates.",
+            "New: choose how the app opens, normally or always as administrator. In the tour, or in Settings, Background.",
+            "Temps and power is one full page now, without Easy and Advanced. Double-click a reading to see its graph, which has more room.",
+            "Easy and Advanced are only left on Fans and GPU tuning, where they hide a lot. Every other page simply shows everything, in its tabs. Parts you never use can still be hidden in Customize.",
+            "Cleaner lists: no more stray lines below the last row, and all lists look the same.",
+            "The hints in the search box and on Before and after can be read now, and fan choices are no longer cut off.",
+            "Polished all over: tick boxes that fit the dark look, no odd gaps, colored headings in every explanation, arrows that grow with the text, and empty lists say what will be in them.",
+            "Drive health: the values and the explanation fit on one page, without scroll bars inside scroll bars.",
+            "Fixed: text and choices could blink for a moment when you opened another page.",
+            "Fixed: the level of each core on CPU undervolt was cut off.",
+            "Fixed: the names above the chart in the Problem log ran out of the picture."
+        } },
         new Release { Version = "2.5", Day = "2027-01-02", Changes = new[]
         {
             "Temps and power: choose what you see right on the page. Show only the readings you select, hide one with a right-click, or pick Main ones or Only temperatures. Usual readings brings everything back.",
@@ -177,6 +192,7 @@ partial class MainForm
         aboutButton = Btn("What's new", ToggleChanges, false);
         Setting(g, App.Name + " " + About.Version, "Updated " + About.Log[0].Date + ".", aboutButton);
         UpdatePart(g);
+        Setting(g, "Tour", "A short look at what is where. It takes about a minute.", Btn("Show me around", StartTour, false));
         aboutLog = Text_(About.Text(About.Log));
         aboutLog.Margin = new Padding(15, 4, 9, 12);
         aboutLog.Visible = false;

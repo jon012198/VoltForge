@@ -43,6 +43,25 @@ class Curtain : NativeWindow
     public volatile int Count;
 
     public bool Up;
+    public static bool ForcePrint; // for the test
+    bool printed;
+
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int how);
+
+    // A plain copy of what the window shows. Nothing has to draw for it, so nothing flickers.
+    public static bool Copy(Form f, IntPtr to, Size size)
+    {
+        IntPtr from = GetDC(f.Handle);
+        try { return from != IntPtr.Zero && BitBlt(to, 0, 0, size.Width, size.Height, from, 0, 0, 0xCC0020); }
+        finally { ReleaseDC(f.Handle, from); }
+    }
+
+    // Only right when the window is fully on one screen that has the scale the app was started with: Windows stretches it elsewhere.
+    static bool Plain(Form f)
+    {
+        Screen s = Screen.FromControl(f);
+        return !ForcePrint && s.Bounds.Contains(f.RectangleToScreen(f.ClientRectangle)) && ScreenInfo.RealWidth(s.DeviceName) == s.Bounds.Width;
+    }
 
     // False when there is nothing to cover or Windows refuses: the change is then simply seen.
     public bool Raise(Form f)
@@ -59,7 +78,8 @@ class Curtain : NativeWindow
         try
         {
             IntPtr old = SelectObject(dc, picture);
-            bool ok = PrintWindow(f.Handle, dc, 3); // its inside only, and right on a screen with another scale too, where a plain copy is not
+            printed = !Plain(f);
+            bool ok = printed ? PrintWindow(f.Handle, dc, 3) : Copy(f, dc, size); // its inside only. Printing is right on a screen with another scale too
             if (ok && Keep != null) using (Bitmap b = Image.FromHbitmap(picture)) b.Save(Keep); // for the test
             Point at = f.PointToScreen(Point.Empty), zero = Point.Empty;
             var blend = new Blend { Alpha = 255 };
@@ -84,6 +104,7 @@ class Curtain : NativeWindow
     {
         if (!Up) return;
         Up = false;
+        if (printed) f.Invalidate(true); // what was drawn while Windows made its picture can be lost, such as the mark in the menu
         Draw(f);
         if (Handle != IntPtr.Zero) SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | 0x4 | 0x10 | 0x80);
     }
@@ -179,8 +200,8 @@ partial class MainForm
             if (odd.Length > 0)
             {
                 int w = area.Width / Step;
-                int[] off = Enumerable.Range(0, last.Length).Where(i => shots[odd[0]][i] != last[i]).ToArray(), shown = Enumerable.Range(0, shots.Count).Where(i => covered[i]).ToArray();
-                Where = " (picture " + odd[0] + " to " + odd[odd.Length - 1] + " of " + shots.Count + ", covered " + (shown.Length == 0 ? "never" : shown[0] + " to " + shown[shown.Length - 1]) + ", " + off.Length * 100 / last.Length + "% differs at " + new Rectangle(off.Min(i => i % w) * Step, off[0] / w * Step, (off.Max(i => i % w) - off.Min(i => i % w) + 1) * Step, (off[off.Length - 1] / w - off[0] / w + 1) * Step) + ")";
+                int[] off = Enumerable.Range(0, last.Length).Where(i => shots[odd[0]][i] != last[i]).ToArray(), was = Enumerable.Range(0, last.Length).Where(i => shots[odd[0]][i] != first[i]).ToArray(), shown = Enumerable.Range(0, shots.Count).Where(i => covered[i]).ToArray();
+                Where = " (picture " + odd[0] + " to " + odd[odd.Length - 1] + " of " + shots.Count + ", covered " + (shown.Length == 0 ? "never" : shown[0] + " to " + shown[shown.Length - 1]) + ", " + off.Length * 100 / last.Length + "% differs at " + new Rectangle(off.Min(i => i % w) * Step, off[0] / w * Step, (off.Max(i => i % w) - off.Min(i => i % w) + 1) * Step, (off[off.Length - 1] / w - off[0] / w + 1) * Step) + ", and " + was.Length * 100 / last.Length + "% from the old look at " + new Rectangle(was.Min(i => i % w) * Step, was[0] / w * Step, (was.Max(i => i % w) - was.Min(i => i % w) + 1) * Step, (was[was.Length - 1] / w - was[0] / w + 1) * Step) + ", colors " + string.Join(" ", was.GroupBy(i => shots[odd[0]][i]).OrderByDescending(c => c.Count()).Take(3).Select(c => (c.Key & 0xFFFFFF).ToString("X6") + ":" + c.Count())) + ")";
             }
             return new[] { odd.Length, shots.Count, Same(first, last) ? 0 : 1 };
         }
@@ -198,11 +219,12 @@ partial class MainForm
         add("Drive health", delegate { SetTab(12, 1); });
         add("Clean up", delegate { SetTab(12, 2); });
         add("Drives", delegate { SetTab(12, 0); });
+        add("Fans", delegate { Tabs.SelectedTab = fansTab; });
+        add("Fans in Easy", delegate { SetDeep(16, false); });
+        add("Fans in Advanced", delegate { SetDeep(16, true); });
         add("Settings", delegate { Tabs.SelectedIndex = SettingsIndex; });
         add("Recording", delegate { SetTab(SettingsIndex, 1); });
         add("Alerts", delegate { SetTab(SettingsIndex, 0); });
-        add("Alerts in Easy", delegate { SetDeep(SettingsIndex, false); });
-        add("Alerts in Advanced", delegate { SetDeep(SettingsIndex, true); });
         add("Customize", delegate { Tabs.SelectedIndex = CustomizeIndex; });
         add("Start and colors", delegate { SetTab(CustomizeIndex, 1); });
         add("What you see", delegate { SetTab(CustomizeIndex, 0); });
@@ -213,6 +235,46 @@ partial class MainForm
         add("Your PC", delegate { SetTab(OverviewIndex, 1); });
         add("To do", delegate { SetTab(OverviewIndex, 0); });
         rest(200);
+        Tabs.SelectedTab = storageTab; SetTab(12, 1); rest(200); // the page with the most text
+        Tabs.SelectedTab = cpuTab; SetTab(2, 0);
+        var bars = new List<string>();
+        foreach (bool plain in new[] { true, false })
+        {
+            StoryBox.Plain = plain;
+            foreach (int wait in new[] { 0, 60 })
+                for (int i = 0; i < modeList.Items.Count; i++)
+                {
+                    modeText.Text = string.Join("\n", Enumerable.Repeat("much longer than its place", 200)); modeText.Story(); rest(wait);
+                    modeList.SelectedIndex = -1; modeList.SelectedIndex = i; rest(60);
+                    int end = modeText.GetPositionFromCharIndex(modeText.TextLength).Y + Ui.S(20);
+                    if (modeText.Bar != end > modeText.ClientSize.Height) bars.Add((plain ? "windows " : "ours ") + wait + " " + modeList.Items[i] + ": text ends at " + end + " of " + modeText.ClientSize.Height);
+                }
+        }
+        check("an explanation has a scroll bar only when it needs one: " + string.Join("; ", bars), bars.Count == 0);
+        modeList.SelectedIndex = 0;
+        Tabs.SelectedTab = storageTab; rest(100);
+        string story = smartText.Text;
+        foreach (int place in new[] { 0, 900, 99999 })
+        {
+            if (place == 900) { smartText.Text = string.Join("\n\n", Enumerable.Repeat(story, 4)); smartText.Story(); }
+            smartText.Select(Math.Min(place, smartText.TextLength), 0); smartText.ScrollToCaret();
+            var two = new List<Bitmap>();
+            foreach (bool plain in new[] { true, false })
+            {
+                StoryBox.Plain = plain;
+                smartText.Invalidate(); rest(60);
+                var pic = new Bitmap(smartText.ClientSize.Width, smartText.ClientSize.Height);
+                using (Graphics g = Graphics.FromImage(pic)) { IntPtr h = g.GetHdc(); Curtain.PrintWindow(smartText.Handle, h, 3); g.ReleaseHdc(h); }
+                pic.Save(Path.Combine(dir, "text-" + place + (plain ? "-windows" : "-ours") + ".png"));
+                two.Add(pic);
+            }
+            int ink = 0, other = 0;
+            Func<Color, Color, bool> apart = (a, b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 60; // what an eye can see
+            for (int x = 0; x < two[0].Width; x++) for (int y = 0; y < two[0].Height; y++) { Color a = two[0].GetPixel(x, y), b = two[1].GetPixel(x, y); if (apart(a, smartText.BackColor)) ink++; if (apart(a, b)) other++; }
+            check("an explanation drawn in one go looks as Windows draws it, at " + place + ": " + other + " of " + ink + " dots differ", ink > 2000 && other < ink / 10);
+            foreach (Bitmap b in two) b.Dispose();
+        }
+        smartText.Text = story; smartText.Story(); rest(60);
         curtain.Keep = Path.Combine(dir, "curtain.png");
         Smooth();
         check("the picture lies exactly on the window: " + curtain.Place, curtain.Up && curtain.Showing && curtain.Place == RectangleToScreen(ClientRectangle));
@@ -225,10 +287,29 @@ partial class MainForm
             check("the picture is the whole window: " + white + " white dots, menu " + side + " of " + b.Height / 7, b.Size == ClientSize && white < 200 && side > b.Height / 7 * 8 / 10);
         }
         rest(100);
+        SetTab(12, 0); Tabs.SelectedTab = stressTab; rest(100);
         check("and goes away", !curtain.Up && !curtain.Showing);
         Rectangle room = Screen.FromControl(this).WorkingArea;
         Location = new Point(room.Right - Width - 20, room.Top); // the camera is blind for part of a screen with another scale
         rest(100);
+        foreach (bool print in new[] { false, true })
+        {
+            Curtain.ForcePrint = print;
+            var behind = new List<string>();
+            foreach (int page in new[] { OverlayIndex, 12, 15, 1, CustomizeIndex, 4, 12, OverviewIndex, 16 })
+            {
+                Tabs.SelectedIndex = page; rest(150);
+                using (var pic = new Bitmap(ClientSize.Width, ClientSize.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(pic)) { IntPtr h = g.GetHdc(); Curtain.Copy(this, h, ClientSize); g.ReleaseHdc(h); }
+                    string shown = string.Join(",", nav.Where(n => { Point p = PointToClient(n.PointToScreen(new Point(Ui.S(100), Ui.S(3)))); return pic.GetPixel(p.X, p.Y).ToArgb() != Theme.Side.ToArgb(); }).Select(n => n.Text)), want = string.Join(",", nav.Where(n => n.Selected).Select(n => n.Text));
+                    if (shown != want) behind.Add(want + " shows " + shown);
+                }
+            }
+            check("the menu marks the open page on the screen" + (print ? ", also on another screen: " : ": ") + string.Join("; ", behind), behind.Count == 0);
+        }
+        Curtain.ForcePrint = false;
+        Tabs.SelectedTab = stressTab; rest(100);
         int least = 100;
         int ticks = lookChanges;
         long worst = 0;

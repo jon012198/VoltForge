@@ -121,7 +121,7 @@ partial class MainForm
     static int GpuLimit { get { return Prefs.Number("gpu-limit", 83, GpuLimits); } }
     static int WaterLimit { get { return Prefs.Number("water-limit", 50, WaterLimits); } }
     bool quitting, startHidden;
-    Button settingsAlert, settingsRecord, settingsLog, settingsTray, settingsStart, settingsSound;
+    Button settingsAlert, settingsRecord, settingsLog, settingsTray, settingsStart, settingsSound, settingsAdmin;
 
     TabPage SettingsPage()
     {
@@ -140,26 +140,23 @@ partial class MainForm
         more.Dock = DockStyle.None;
         more.WrapContents = false;
         Setting(g, "More limits", "The usual ones are 95, 75" + (more.Controls.Count == 3 ? " and 95." : "."), more);
-        settingsDeep.Add(LastRow(g));
         Setting(g, "Choose the alerts", "Switch them on or off one by one, for example only the graphics card.", Btn("Choose", delegate { OpenLooks(AlertGroup); }, false));
-        settingsDeep.Add(LastRow(g));
         settingsSound = Btn("", delegate { Prefs.Set("alert-sound", !Prefs.On("alert-sound", true)); ShowSettings(); }, false);
         Setting(g, "Alert sound", "The beep. Off, only the message shows.", settingsSound);
         Setting(g, "Alert again after", "While something stays too hot.", Pick("Alert again after", AlertAgain.Select(x => (object)(x + " minutes")).ToArray(), Array.IndexOf(AlertAgain, Prefs.Number("alert-again", 10, AlertAgain)), delegate(int i) { Prefs.Set("alert-again", AlertAgain[i].ToString()); }));
-        settingsDeep.Add(LastRow(g));
         Add(g, Heading("Readings and recording"), false);
         Setting(g, "Read the sensors every", "Faster shows short peaks, slower uses less CPU. At least every 1.5 seconds while the app runs your fans.", Pick("Read the sensors every", Paces.Select(x => (object)((x / 1000.0).ToString("0.#") + (x == 1000 ? " second" : " seconds"))).ToArray(), Array.IndexOf(Paces, Prefs.Number("pace", 1500, Paces)), delegate(int i) { Prefs.Set("pace", Paces[i].ToString()); }));
-        settingsDeep.Add(LastRow(g));
         settingsRecord = Btn("", delegate { SetRecording(!Prefs.On("record", true)); }, false);
         Setting(g, "Record games", "Temperatures and power of every game, on the Game sessions page.", settingsRecord);
         settingsLog = Btn("", delegate { Prefs.Set("log", !Logging); ShowSettings(); ListProblems(); }, false);
         Setting(g, "Readings log", "Saves every reading, every 1.5 seconds in a game, so a crash can be explained. Kept for 14 days.", settingsLog);
-        settingsDeep.Add(LastRow(g));
         Add(g, Heading("Running in the background"), false);
         settingsTray = Btn("", delegate { Prefs.Set("tray", !Prefs.On("tray", false)); ShowSettings(); }, false);
         Setting(g, "Keep running when I close it", "The window goes to the icon by the clock, so alerts and recording carry on.", settingsTray);
         settingsStart = Btn("", delegate { Startup.SetOwn(!Startup.OwnOn()); ShowSettings(); ListStartup(); }, false);
         Setting(g, "Start with Windows", "Starts at the clock without a window. CPU and water readings still need Unlock.", settingsStart);
+        settingsAdmin = Btn("", delegate { Prefs.Set("admin", !Prefs.On("admin", false)); ShowSettings(); }, false);
+        Setting(g, "Open as administrator", "No Unlock needed, but Windows asks every time. Not used when it starts with Windows.", settingsAdmin);
         Add(g, Heading("Your files"), false);
         Setting(g, "Notes, profiles, sessions and history", (DataInCloud ? "They could not be moved out of OneDrive yet. The app tries again at the next start." : "Only on this PC, not in OneDrive. Back up saves a copy where you like."), Btn("Open folder", delegate { Directory.CreateDirectory(UserDir); Open(UserDir); }, false));
         FlowLayoutPanel both = Row(Btn("Back up", BackUpApp, false), Btn("Restore", RestoreApp, false));
@@ -172,8 +169,6 @@ partial class MainForm
         FormClosed += delegate { if (tray != null) tray.Dispose(); };
         return p;
     }
-
-    readonly List<Control> settingsDeep = new List<Control>(); // the rows that only show in Advanced
 
     void Setting(TableLayoutPanel g, string title, string help, Control c)
     {
@@ -247,6 +242,7 @@ partial class MainForm
         show(settingsLog, Logging);
         show(settingsTray, Prefs.On("tray", false));
         show(settingsStart, Startup.OwnOn());
+        show(settingsAdmin, Prefs.On("admin", false));
         if (!Testing && (Prefs.On("tray", false) || startHidden)) Tray().Visible = true;
         else if (tray != null) tray.Visible = false;
     }

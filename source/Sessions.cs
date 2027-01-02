@@ -304,6 +304,7 @@ partial class MainForm
         sessionSum = Text_("");
         sessionSum.Tag = "muted";
         Add(g, sessionSum, false);
+        CleanList.Empty[sessions] = "No games recorded yet. Keep the app open while you play.";
         sessions.View = View.Details;
         sessions.FullRowSelect = true;
         sessions.HideSelection = false;

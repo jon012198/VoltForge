@@ -244,6 +244,7 @@ class PinPanel : Card
 }
 class NavButton : Button
 {
+    public int[] Pages; // more than one when they share a place in the menu
     public bool Selected, Off; // Off: hidden from the menu by the user
     public string Glyph;
     public ColorPage Page;
@@ -313,6 +314,13 @@ class ScreenInfo
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevicesW(string d, uint i, ref Device x, uint f);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int m, ref Mode x);
+
+    // In real pixels, also on a screen that Windows stretches the app on.
+    public static int RealWidth(string screen)
+    {
+        var m = new Mode { Size = (short)Marshal.SizeOf(typeof(Mode)) };
+        return EnumDisplaySettingsW(screen, -1, ref m) ? m.Width : 0;
+    }
 
     public static List<ScreenInfo> All()
     {
@@ -391,15 +399,15 @@ partial class MainForm
         for (int i = 0; i < 3; i++) side.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
         AddNav(list, "", Theme.Blue, 0, 1, 10, 14, 20);
-        AddNav(list, "TUNE", Theme.Pink, 16, 8, 15, 2, 3, 18, 19);
-        AddNav(list, "BIOS", Theme.Violet, 5, 7, 4);
-        AddNav(list, "WINDOWS", Theme.Teal, 6, 9, 11, 12);
-        AddNav(list, "APP", Theme.Gold, 17, 13);
+        AddNav(list, "TUNE", Theme.Pink, 16, 8, 2, StressIndex);
+        AddNav(list, "YOUR PC", Theme.Teal, 5, 6, 11, 12);
+        AddNav(list, "APP", Theme.Gold, SettingsIndex);
         side.Controls.Add(new Logo(), 0, 0);
         side.Controls.Add(list, 0, 1);
         side.Controls.Add(strip, 0, 2);
         themeButton = Btn("Colors: Mix", delegate { Theme.NextColor(); ApplyTheme(); colorPick.SelectedItem = Theme.ColorName; }, false);
         tips.SetToolTip(themeButton, "One color per group of pages, or one color for everything");
+        themeButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         themeButton.Margin = new Padding(12, 4, 8, 16);
         Button smaller = Btn("A-", delegate { ChangeTextSize(-1); }, false), bigger = Btn("A+", delegate { ChangeTextSize(1); }, false);
         smaller.AutoSizeMode = bigger.AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -501,12 +509,19 @@ partial class MainForm
         foreach (int i in pages)
         {
             var page = (ColorPage)Tabs.TabPages[i];
-            page.Hue = hue;
-            var b = new NavButton { Text = page.Text, Page = page, Glyph = ((char)Glyphs[i]).ToString() };
-            int key = Array.IndexOf(KeyPages, i);
-            if (key >= 0) tips.SetToolTip(b, "Ctrl and " + (key + 1) % 10);
-            b.Click += delegate { Tabs.SelectedTab = page; };
-            page.TextChanged += delegate { b.Text = page.Text; };
+            Family f = FamilyOf(i);
+            var b = new NavButton { Page = page, Pages = f == null ? new[] { i } : f.Pages, Glyph = ((char)Glyphs[f == null ? i : f.Icon]).ToString() };
+            Action name = delegate { b.Text = f == null ? page.Text : f.Name + string.Concat(f.Pages.Select(p => System.Text.RegularExpressions.Regex.Match(Tabs.TabPages[p].Text, @" \(\d+\)$").Value)); }; // how many there are stays behind it
+            name();
+            foreach (int p in b.Pages) { ((ColorPage)Tabs.TabPages[p]).Hue = hue; Tabs.TabPages[p].TextChanged += delegate { name(); }; }
+            string[] inside = f == null ? new string[0] : f.Pages.Select(p => PageText(p)).ToArray();
+            int key = Array.FindIndex(KeyPages, k => b.Pages.Contains(k));
+            tips.SetToolTip(b, (string.Join(", ", inside) + (key >= 0 ? (f == null ? "" : ". ") + "Ctrl and " + (key + 1) % 10 : "")).Trim());
+            b.Click += delegate
+            {
+                int go = f != null && f.Last >= 0 && Shows("page:" + f.Last) ? f.Last : b.Pages.FirstOrDefault(p => Shows("page:" + p));
+                if (!b.Pages.Contains(Tabs.SelectedIndex)) Tabs.SelectedIndex = b.Pages.Contains(go) ? go : i;
+            };
             b.Name = i.ToString();
             nav.Add(b);
             mine.Add(b);
@@ -514,12 +529,17 @@ partial class MainForm
         }
     }
 
+    // Without the number of things to look at behind it.
+    string PageText(int page) { return System.Text.RegularExpressions.Regex.Replace(Tabs.TabPages[page].Text, @" \(\d+\)$", ""); }
+
     void MarkNav()
     {
+        Family now = FamilyOf(Tabs.SelectedIndex);
+        if (now != null) now.Last = Tabs.SelectedIndex;
         bool moved = false;
         foreach (NavButton b in nav)
         {
-            bool on = b.Name == Tabs.SelectedIndex.ToString();
+            bool on = b.Pages.Contains(Tabs.SelectedIndex);
             if (b.Selected != on) { b.Selected = on; b.Invalidate(); moved = true; }
         }
         if (moved && themeButton != null && themeButton.Parent != null) themeButton.Parent.Invalidate(true); // the small buttons below the menu wear the color of the page

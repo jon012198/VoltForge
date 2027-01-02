@@ -427,7 +427,7 @@ partial class MainForm
 {
     TabPage problemsTab;
     ListView problemList = new ListView();
-    RichTextBox problemText = new RichTextBox();
+    StoryBox problemText = new StoryBox();
     SessionChart problemChart = new SessionChart { Empty = "No readings from before this one." };
     ComboBox problemPick = new ThemedCombo();
     Label problemStatus;
@@ -634,19 +634,11 @@ partial class MainForm
         return s;
     }
 
-    static void Rich(RichTextBox t, string text)
+    static void Rich(StoryBox t, string text)
     {
         t.Text = text;
-        t.SelectAll(); // new text would otherwise copy the heading style
-        t.SelectionFont = t.Font;
-        t.SelectionColor = Theme.Text;
-        foreach (Match h in Regex.Matches(t.Text, "^[A-Z][A-Z ?]+$", RegexOptions.Multiline))
-        {
-            t.Select(h.Index, h.Length);
-            t.SelectionFont = Ui.F("Segoe UI Semibold", 10f);
-            t.SelectionColor = Theme.For(t).A;
-        }
         t.Select(0, 0);
+        t.Story();
     }
 
     // Everything in one text file, to read later or to send to someone who helps. The user's name is left out of paths.
