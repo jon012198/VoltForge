@@ -391,6 +391,26 @@ class Dialog : Form
         }
     }
 
+    // Null when it was cancelled.
+    public static string AskText(IWin32Window owner, string message, string now)
+    {
+        if (MainForm.Testing) { MainForm.Trail("message: " + message); return null; }
+        using (var d = new Dialog(message, true))
+        {
+            var grid = d.Controls.OfType<TableLayoutPanel>().First();
+            var box = new TextBox { Text = now, Width = Ui.Z(440), MaxLength = 200, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(3, 0, 3, 18), AccessibleName = message };
+            Control row = grid.GetControlFromPosition(0, 1);
+            grid.SetRow(row, 2);
+            grid.Controls.Add(box, 0, 1);
+            Button save = row.Controls.OfType<Button>().First(), no = (Button)d.CancelButton;
+            save.Text = "Save"; save.DialogResult = DialogResult.OK; no.Text = "Cancel"; no.DialogResult = DialogResult.Cancel;
+            d.AcceptButton = save;
+            d.ActiveControl = box;
+            Theme.Apply(d);
+            return d.ShowDialog(owner) == DialogResult.OK ? box.Text : null;
+        }
+    }
+
     public static DialogResult Show(IWin32Window owner, string message, bool question)
     {
         if (MainForm.Testing) { MainForm.Trail("message: " + message); return question ? DialogResult.No : DialogResult.OK; } // nobody is there to answer

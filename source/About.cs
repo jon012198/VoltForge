@@ -28,10 +28,20 @@ class Release
 // For every update: raise Version and add a Release on top. The self-test fails when the two do not match.
 static class About
 {
-    public const string Version = "2.4";
+    public const string Version = "2.5";
 
     public static readonly Release[] Log =
     {
+        new Release { Version = "2.5", Day = "2027-01-02", Changes = new[]
+        {
+            "Temps and power: choose what you see right on the page. Show only the readings you select, hide one with a right-click, or pick Main ones or Only temperatures. Usual readings brings everything back.",
+            "Overlay: 11 more things to show, such as a frame graph, load, speed, fans, the clock and time played. New styles, Compact and One line, and a picture of it on the page.",
+            "Overlay: a key shows or hides it in the game, it can sit on your other screen, and you choose how see-through it is.",
+            "Game sessions also keep FPS, the slowest 1% and load. The chart can show FPS, power, load, GPU speed or the cable pin.",
+            "Game sessions: list one game, see its totals, add a note, and read how long something was too hot.",
+            "Lighter: frames are only counted in a game, the overlay only draws when a number changes, and sessions are only read when you open them.",
+            "The phone page is gone."
+        } },
         new Release { Version = "2.4", Day = "2026-12-26", Changes = new[]
         {
             "Nothing goes into OneDrive any more. Your settings, notes, sessions and backups move from Documents to a folder that is only on this PC. Each file is checked before the old one goes.",

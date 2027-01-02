@@ -223,7 +223,7 @@ partial class MainForm
         trialPick.Enabled = trialName.Enabled = trialTime.Enabled = !on;
     }
 
-    void TrialHint() { trialStatus.Text = "The game has to fill the screen: full screen or borderless." + (Sys.IsAdmin() ? "" : " Frames per second need Unlock, on the Overlay and phone page."); }
+    void TrialHint() { trialStatus.Text = "The game has to fill the screen: full screen or borderless." + (Sys.IsAdmin() ? "" : " Frames per second need Unlock, on the Overlay page."); }
 
     void TrialClick(bool after)
     {

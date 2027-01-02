@@ -86,7 +86,7 @@ partial class MainForm
     void SetupTabs()
     {
         Split(OverviewIndex, "To do", RowsOf(findingsTitle, findings), "Your PC", Section(OverviewIndex, 0), "More details", Section(OverviewIndex, 1).Take(2).ToArray());
-        Split(1, "Readings", RowsOf(temps), "Graph", tempsDeep);
+        Split(1, "Readings", RowsOf(temps, tempsShow), "Graph", tempsDeep);
         Split(2, "Modes", RowsOf(modeList, modeApply), "Your own values", ownRows);
         Split(3, "All cores", Section(3, 0).Except(RowsOf(uvStatus, uvTemp, uvCores, uvCheck)).ToArray(), "Auto tune", Section(3, 1), "Each core", uvDeep);
         Split(6, "Problems", Section(6, 0), "Safety copy", Section(6, 1), "Old drivers", Section(6, 2));
@@ -99,7 +99,7 @@ partial class MainForm
         Split(CustomizeIndex, "What you see", Section(CustomizeIndex, 0), "Start and colors", Section(CustomizeIndex, 1));
         Split(StressIndex, "Test", Section(StressIndex, 0), "Earlier tests", Section(StressIndex, 1));
         Split(TrialIndex, "Measure", Section(TrialIndex, 0), "Result", Section(TrialIndex, 1));
-        Split(OverlayIndex, "Overlay", Section(OverlayIndex, 0), "Phone", Section(OverlayIndex, 1));
+        Split(OverlayIndex, "On and place", Section(OverlayIndex, 0), "What it shows", Section(OverlayIndex, 1));
         if (cpuTuner != null && !cpuTuner.Finished) TabsOf(3).Wish = 1; // it is waiting to go on
     }
 

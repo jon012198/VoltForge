@@ -12,7 +12,11 @@ using System.Threading;
 // Counts the pictures a game hands to Windows, from Windows' own event log for graphics (ETW).
 // Nothing is put inside the game and its memory is never touched. Windows only allows this for administrators.
 
-class FpsNow { public float Average, Low; }
+class FpsNow
+{
+    public float Average, Low;
+    public float[] Trace; // milliseconds per frame over the last ten seconds, the slowest of each tenth of a second
+}
 
 static class Frames
 {
@@ -39,7 +43,7 @@ static class Frames
     public static void Watch(int process)
     {
         if (process == target) return;
-        lock (gate) { target = process; foreach (Queue<long> q in seen) q.Clear(); }
+        lock (gate) { target = process; kept = null; foreach (Queue<long> q in seen) q.Clear(); }
     }
 
     static IntPtr Props()
@@ -97,7 +101,7 @@ static class Frames
         IntPtr p = Props();
         try { ControlTraceW(session, null, p, 1); } finally { Marshal.FreeHGlobal(p); }
         if (log != ulong.MaxValue) CloseTrace(log);
-        lock (gate) foreach (Queue<long> q in seen) q.Clear();
+        lock (gate) { kept = null; foreach (Queue<long> q in seen) q.Clear(); }
     }
 
     // Runs for every event, so it does as little as possible.
@@ -122,29 +126,47 @@ static class Frames
         catch (Exception) { } // must never reach Windows
     }
 
+    static FpsNow kept;
+    static long keptAt;
+
+    // Several parts of the app ask in the same second, so one answer serves them all.
     public static FpsNow Now()
     {
         if (!On) return null;
         long now = Stopwatch.GetTimestamp();
-        lock (gate)
-            foreach (Queue<long> q in seen)
-            {
-                FpsNow f = Count(q.ToArray(), now, Stopwatch.Frequency);
-                if (f != null) return f;
-            }
-        return null;
+        if (kept != null && now - keptAt < Stopwatch.Frequency / 2) return kept;
+        long[][] all;
+        lock (gate) all = seen.Select(q => q.Count < 10 ? new long[0] : q.ToArray()).ToArray(); // the counting itself does not hold up new frames
+        kept = all.Select(t => Count(t, now, Stopwatch.Frequency)).FirstOrDefault(f => f != null);
+        keptAt = now;
+        return kept;
     }
 
     // Average over the last two seconds, and the slowest 1% of the last half minute.
     public static FpsNow Count(long[] t, long now, long second)
     {
-        if (t.Length < 10 || now - t[t.Length - 1] > 3 * second) return null;
-        long end = t[t.Length - 1];
-        long[] near = t.Where(x => x > end - 2 * second).ToArray();
-        if (near.Length < 3 || end <= near[0]) return null;
-        double[] took = t.Skip(1).Select((x, i) => (x - t[i]) / (double)second).OrderByDescending(x => x).ToArray();
-        double slow = took.Take(Math.Max(1, took.Length / 100)).Average();
-        return new FpsNow { Average = (float)((near.Length - 1) * (double)second / (end - near[0])), Low = slow <= 0 ? 0 : (float)(1 / slow) };
+        int n = t.Length;
+        if (n < 10 || now - t[n - 1] > 3 * second) return null;
+        long end = t[n - 1];
+        int first = n - 1;
+        while (first > 0 && t[first - 1] > end - 2 * second) first--;
+        if (n - first < 3 || end <= t[first]) return null;
+        var took = new float[n - 1];
+        var trace = new float[100];
+        for (int i = 1; i < n; i++)
+        {
+            float ms = took[i - 1] = (float)((t[i] - t[i - 1]) * 1000.0 / second);
+            long ago = (end - t[i]) * 10 / second;
+            if (ago < 100) trace[99 - ago] = Math.Max(trace[99 - ago], ms);
+        }
+        for (int i = 1; i < 100; i++) if (trace[i] == 0) trace[i] = trace[i - 1]; // nothing new in that tenth
+        for (int i = 98; i >= 0; i--) if (trace[i] == 0) trace[i] = trace[i + 1];
+        Array.Sort(took);
+        int worst = Math.Max(1, took.Length / 100);
+        double slow = 0;
+        for (int i = took.Length - worst; i < took.Length; i++) slow += took[i];
+        slow /= worst;
+        return new FpsNow { Average = (float)((n - 1 - first) * (double)second / (end - t[first])), Low = slow <= 0 ? 0 : (float)(1000 / slow), Trace = trace };
     }
 
     public static void Test(Action<string, bool> check)
@@ -156,6 +178,10 @@ static class Frames
         for (int i = 0; i < 1000; i++) stutter.Add(t += i % 100 == 0 ? 50 : 10);
         a = Count(stutter.ToArray(), t, 1000);
         check("a stutter shows in the slowest 1%: " + a.Low, a.Average > 90 && Math.Abs(a.Low - 20) < 2.5);
+        check("and as a spike in the frame graph", a.Trace.Length == 100 && a.Trace.Max() == 50 && a.Trace.Min() == 10);
+        var many = new long[30 * 500]; for (int i = 0; i < many.Length; i++) many[i] = i * 20000L;
+        var w = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Count(many, many[many.Length - 1], 10000000);
+        check("counting half a minute at 500 FPS takes " + (w.Elapsed.TotalMilliseconds / 20).ToString("0.0") + " ms", w.ElapsedMilliseconds < 20 * 15);
         check("a paused game has no number", Count(even, 20000, 1000) == null && Count(new long[0], 0, 1000) == null);
     }
 

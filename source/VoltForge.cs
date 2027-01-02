@@ -432,6 +432,7 @@ partial class MainForm : Form
         if (Tabs.SelectedIndex == OverviewIndex && IsDeep(OverviewIndex)) FillMore();
         if (Tabs.SelectedTab == tempsTab || Tabs.SelectedTab == fansTab) { tempsOpened = true; UpdateTemps(); }
         if (Tabs.SelectedTab == stressTab && !stressOn) { tempsOpened = true; UpdateTemps(); StressShow(); }
+        if (Tabs.SelectedTab == sessionsTab) OpenSessions();
         if (Tabs.SelectedTab == cpuTab) UpdateLive();
         if (Tabs.SelectedTab == gpuTab) GpuOpen();
         if (Tabs.SelectedTab == gamesTab) GamesOpen(null);
@@ -1483,6 +1484,7 @@ partial class MainForm : Form
                 if (only == "3")
                 {
                     f.TestLooks(dir, check);
+                    f.TestTempsView(dir, check);
                     f.TestModes(dir, check);
                     f.TestTabs(dir, check);
                     return Finish(dir, log, all);
@@ -1502,7 +1504,7 @@ partial class MainForm : Form
                     return Finish(dir, log, all);
                 }
                 if (only == "7") { f.TestSpeed(dir, check); return Finish(dir, log, all); }
-                if (only == "9") { f.TestTrials(dir, check); f.TestOverlay(dir, check); f.TestPhone(check); f.TestTune(dir, check); f.TestAppUpdate(dir, check); return Finish(dir, log, all); }
+                if (only == "9") { f.TestTrials(dir, check); f.TestOverlay(dir, check); f.TestTune(dir, check); f.TestAppUpdate(dir, check); return Finish(dir, log, all); }
                 if (only == "8") { f.TestStressRuns(dir, check); return Finish(dir, log, all); }
                 if (only == "5" || only == "6")
                 {
@@ -1609,7 +1611,7 @@ partial class MainForm : Form
                         f.sizeTop = gb; f.ShowSizes(gb.Kids[0], null); check("inside a folder", f.sizeList.Items.Count == 1 && f.sizeStatus.Text.StartsWith("C:\\Users"));
                         f.SizeUp(); check("back up keeps the place", f.sizeList.Items.Count == 5 && f.sizeList.SelectedItems.Count == 1 && f.sizeList.SelectedItems[0].Text == "Users" && f.sizeList.Items[2].SubItems[3].Text.StartsWith("Windows itself")); }
                     if (i == 11) { f.startups.Items[1].Selected = true; check("startup apps listed: " + f.startupStatus.Text, f.startups.Items.Count > 0); }
-                    if (i == 10) { check("sessions listed and compared: " + f.sessionText.Text, f.sessions.Items.Count == 4 && f.sessionText.Text.Contains("GPU 2° cooler"));
+                    if (i == 10) { f.TestSessionPage(dir, check); check("sessions listed and compared: " + f.sessionText.Text, f.sessions.Items.Count == 4 && f.sessionText.Text.Contains("GPU 2° cooler"));
                         f.ComparePair(); check("two sessions side by side: " + f.sessionText.Text, f.sessions.SelectedItems.Count == 2 && f.compareList.Visible && !f.chart.Visible && f.compareList.Items.Count > 5); Shot(f, Path.Combine(dir, "compare.png"));
                         f.sessions.SelectedItems.Clear(); f.sessions.Items[0].Selected = true; check("one session shows the chart again", f.chart.Visible && !f.compareList.Visible); f.chart.Point_(f.chart.Width / 2); }
                     while (f.oldBusy) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }

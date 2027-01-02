@@ -20,21 +20,35 @@ using System.Windows.Forms;
 
 class Session
 {
-    public const int Cpu = 0, Gpu = 1, Memory = 2, Water = 3, CpuPower = 4, GpuPower = 5, Pin = 6, Speed = 7, Count = 8;
+    public const int Cpu = 0, Gpu = 1, Memory = 2, Water = 3, CpuPower = 4, GpuPower = 5, Pin = 6, Speed = 7, Fps = 8, Low = 9, GpuLoad = 10, CpuLoad = 11, Count = 12;
+    const int Before = 8; // values in files from before 2.5
     public const int Step = 10; // seconds per row
     public DateTime Start;
-    public string Game = "", File = "";
+    public string Game = "", File = "", Note = "";
     public bool Ended;
     public readonly List<int> Seconds = new List<int>();
     public readonly List<float?[]> Average = new List<float?[]>(), Highest = new List<float?[]>();
 
     public TimeSpan Length { get { return TimeSpan.FromSeconds(Seconds.Count == 0 ? 0 : Seconds.Last() + Step); } }
-    public float? Max(int what) { return Highest.Max(r => r[what]); }
-    public float? Mean(int what) { return Average.Average(r => r[what]); }
+    readonly float?[] max = new float?[Count], mean = new float?[Count];
+    int summed = -1;
 
-    public static float?[] Take(Readings r, float? water)
+    // Every list and line on the page asks for these, so they are worked out once. For the slowest 1% the lowest is what counts.
+    void Sum()
     {
-        return new[] { r.CpuTemp, r.GpuTemp, r.GpuMemoryTemp, water, r.CpuPower, r.GpuPower, r.Pins == null ? (float?)null : r.Pins.Max(p => p.Amps), r.GpuClock };
+        if (summed == Seconds.Count) return;
+        summed = Seconds.Count;
+        for (int i = 0; i < Count; i++) { max[i] = i == Low ? Highest.Min(r => r[i]) : Highest.Max(r => r[i]); mean[i] = Average.Average(r => r[i]); }
+    }
+    public float? Max(int what) { Sum(); return max[what]; }
+    public float? Mean(int what) { Sum(); return mean[what]; }
+
+    // How long a reading was at its limit or above.
+    public TimeSpan Over(int what, float limit) { return TimeSpan.FromSeconds(Highest.Count(r => r[what] >= limit) * Step); }
+
+    public static float?[] Take(Readings r, float? water, FpsNow f)
+    {
+        return new[] { r.CpuTemp, r.GpuTemp, r.GpuMemoryTemp, water, r.CpuPower, r.GpuPower, r.Pins == null ? (float?)null : r.Pins.Max(p => p.Amps), r.GpuClock, f == null ? (float?)null : f.Average, f == null ? (float?)null : f.Low, r.GpuLoad, r.CpuLoad };
     }
 
     public static string Line(int seconds, float?[] average, float?[] highest)
@@ -54,13 +68,18 @@ class Session
         {
             if (l == "end") { x.Ended = true; continue; }
             if (l.StartsWith("game;")) { x.Game = l.Substring(5); continue; }
+            if (l.StartsWith("note;")) { x.Note = l.Substring(5); continue; }
             string[] p = l.Split(';');
             int at;
-            if (p.Length != 1 + 2 * Count || !int.TryParse(p[0], out at)) continue;
+            int n = p.Length == 1 + 2 * Count ? Count : p.Length == 1 + 2 * Before ? Before : 0;
+            if (n == 0 || !int.TryParse(p[0], out at)) continue;
             float?[] v = p.Skip(1).Select(t => { float f; return float.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out f) ? f : (float?)null; }).ToArray();
             x.Seconds.Add(at);
-            x.Average.Add(v.Take(Count).ToArray());
-            x.Highest.Add(v.Skip(Count).ToArray());
+            float?[] a = new float?[Count], h = new float?[Count];
+            Array.Copy(v, 0, a, 0, n);
+            Array.Copy(v, n, h, 0, n);
+            x.Average.Add(a);
+            x.Highest.Add(h);
         }
         return x.Seconds.Count == 0 ? null : x;
     }
@@ -76,6 +95,7 @@ class Session
             float d = a.Value - b.Value;
             parts.Add(name + " " + (Math.Abs(d) < small ? "about the same" : Math.Abs(d).ToString("0") + unit + (d < 0 ? less : more)));
         };
+        add(Fps, "FPS", "", " lower", " higher", 2);
         add(Gpu, "GPU", "°", " cooler", " warmer", 1);
         add(Cpu, "CPU", "°", " cooler", " warmer", 1);
         add(Water, "water", "°", " cooler", " warmer", 1);
@@ -91,10 +111,12 @@ class Session
         {
             float? a = older.Mean(what), b = newer.Mean(what);
             if (a == null && b == null) return;
-            Func<Session, string> say = s => s.Mean(what) == null ? "not read" : s.Mean(what).Value.ToString(format) + unit + ", up to " + s.Max(what).Value.ToString(format) + unit;
+            Func<Session, string> say = s => s.Mean(what) == null ? "not read" : s.Mean(what).Value.ToString(format) + unit + (what == Low ? ", down to " : ", up to ") + s.Max(what).Value.ToString(format) + unit;
             float d = (b ?? 0) - (a ?? 0);
             l.Add(new[] { name, say(older), say(newer), a == null || b == null ? "" : Math.Abs(d) < small ? "About the same" : Math.Abs(d).ToString(format) + unit + " " + (d < 0 ? less : more) });
         };
+        add(Fps, "FPS", "", "0", 2, "lower", "higher");
+        add(Low, "Slowest 1%", " FPS", "0", 2, "lower", "higher");
         add(Gpu, "GPU temperature", "°", "0", 1, "cooler", "warmer");
         add(Memory, "GPU memory", "°", "0", 1, "cooler", "warmer");
         add(Cpu, "CPU temperature", "°", "0", 1, "cooler", "warmer");
@@ -102,6 +124,8 @@ class Session
         add(GpuPower, "GPU power", " W", "0", 5, "less", "more");
         add(CpuPower, "CPU power", " W", "0", 5, "less", "more");
         add(Speed, "GPU speed", " MHz", "0", 15, "slower", "faster");
+        add(GpuLoad, "GPU load", "%", "0", 3, "less", "more");
+        add(CpuLoad, "CPU load", "%", "0", 3, "less", "more");
         add(Pin, "Highest cable pin", " A", "0.0", 0.3f, "less", "more");
         return l;
     }
@@ -156,7 +180,7 @@ class Recorder
     void Close()
     {
         if (bucket.Count == 0) return;
-        waiting.Add(Session.Line(bucketAt, Enumerable.Range(0, Session.Count).Select(i => bucket.Average(r => r[i])).ToArray(), Enumerable.Range(0, Session.Count).Select(i => bucket.Max(r => r[i])).ToArray()));
+        waiting.Add(Session.Line(bucketAt, Enumerable.Range(0, Session.Count).Select(i => bucket.Average(r => r[i])).ToArray(), Enumerable.Range(0, Session.Count).Select(i => i == Session.Low ? bucket.Min(r => r[i]) : bucket.Max(r => r[i])).ToArray()));
         bucket.Clear();
     }
 
@@ -202,6 +226,9 @@ static class Foreground
     // Programs that fill the screen without being a game. Their window titles are never read.
     static readonly string[] NotGames = { "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "vlc", "mpc-hc64", "mpv", "powerpnt", "lockapp", "logonui", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "sharex", "obs64", "discord", "mstsc" };
 
+    static IntPtr lastWindow;
+    static uint lastId;
+    static string lastProcess;
     public static int Id;             // the process and the screen of the game that was found last
     public static Rectangle Screen_;
 
@@ -215,8 +242,9 @@ static class Foreground
         Rectangle s = Screen.FromHandle(w).Bounds;
         if (b.L > s.Left || b.T > s.Top || b.R < s.Right || b.B < s.Bottom) return null;
         GetWindowThreadProcessId(w, out id);
-        string process;
-        try { using (Process p = Process.GetProcessById((int)id)) process = p.ProcessName; } catch (Exception) { return null; }
+        if (w != lastWindow || id != lastId) // asked every second, and the answer stays the same for the whole game
+            try { using (Process p = Process.GetProcessById((int)id)) lastProcess = p.ProcessName; lastWindow = w; lastId = id; } catch (Exception) { lastWindow = IntPtr.Zero; return null; }
+        string process = lastProcess;
         if (App.IsOurs(process) || NotGames.Contains(process.ToLowerInvariant())) return null;
         Id = (int)id; Screen_ = s;
         var title = new StringBuilder(200);
@@ -230,126 +258,6 @@ static class Foreground
         s = Regex.Replace(s, "\\s+", " ").Trim();
         if (s == "") s = process.Replace(";", " ");
         return s.Length > 50 ? s.Substring(0, 50).Trim() : s;
-    }
-}
-
-// Temperatures over one session. Move the mouse over it to read any moment.
-class SessionChart : Card
-{
-    static readonly int[] Lines = { Session.Gpu, Session.Cpu, Session.Water };
-    static readonly string[] Names = { "GPU", "CPU", "Water" };
-    // The same color names as the tiles on Temps, a little deeper: checked to stay apart for color-blind eyes too.
-    static readonly Color[] Inks = { Color.FromArgb(0x9B, 0x6B, 0xF2), Color.FromArgb(0xD9, 0x8A, 0x00), Color.FromArgb(0x1C, 0x9F, 0xC4) };
-    public string Empty = "Pick a session above to see its temperatures here.";
-    Session shown;
-    int mouse = -1;
-    Rectangle plot;
-
-    public SessionChart() { Margin = new Padding(3, 6, 9, 6); AccessibleRole = AccessibleRole.Chart; }
-
-    public void Set(Session s)
-    {
-        shown = s;
-        mouse = -1;
-        AccessibleName = s == null ? "No session selected" : "Temperatures over time, " + s.Game + ". Highest: " + string.Join(", ", Lines.Select((l, i) => Names[i] + " " + (s.Max(l) == null ? "not read" : s.Max(l).Value.ToString("0") + " degrees")));
-        Invalidate();
-    }
-
-    public void Point_(int x) { mouse = x; Invalidate(); }
-    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Point_(plot.Contains(e.Location) ? e.X : -1); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Point_(-1); }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        Graphics g = e.Graphics;
-        Frame(g);
-        Font small = Ui.F("Segoe UI", 9f);
-        int pad = Ui.S(14), row = Ui.S(20);
-        if (shown == null || shown.Seconds.Count < 2)
-        {
-            TextRenderer.DrawText(g, Empty, Font, new Rectangle(pad, 0, Width - 2 * pad, Height), Theme.Muted, Plain | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
-            return;
-        }
-        int[] have = Enumerable.Range(0, 3).Where(i => shown.Max(Lines[i]) != null).ToArray();
-        int x = pad;
-        string upTo = Width < Ui.S(520) ? " " : "  up to ";
-        foreach (int i in have)
-        {
-            using (var p = new Pen(Inks[i], Ui.S(3))) g.DrawLine(p, x, Ui.S(18), x + Ui.S(16), Ui.S(18));
-            string t = Names[i] + upTo + shown.Max(Lines[i]).Value.ToString("0") + "°";
-            int w = TextRenderer.MeasureText(g, t, small, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + Ui.S(4);
-            TextRenderer.DrawText(g, t, small, new Rectangle(x + Ui.S(22), Ui.S(8), w, row), Theme.Text, Plain);
-            x += w + Ui.S(46);
-        }
-        plot = new Rectangle(pad + Ui.S(34), Ui.S(38), Width - 2 * pad - Ui.S(34), Height - Ui.S(38) - Ui.S(32));
-        if (plot.Width < 50 || plot.Height < 30 || have.Length == 0) return;
-        float lowest = have.Min(i => shown.Average.Min(r => r[Lines[i]]) ?? 0), highest = have.Max(i => shown.Average.Max(r => r[Lines[i]]) ?? 0);
-        int low = (int)Math.Floor((lowest - 2) / 10) * 10, high = (int)Math.Ceiling((highest + 2) / 10) * 10, step = high - low > 50 || plot.Height < Ui.S(110) ? 20 : 10;
-        int end = shown.Seconds.Last();
-        Func<float, float> Y = v => plot.Bottom - (v - low) * plot.Height / (high - low);
-        Func<int, float> X = s => plot.Left + (float)s * plot.Width / end;
-        using (var line = new Pen(Theme.Mix(Theme.Field, Theme.Border, 0.7f)))
-            for (int v = low; v <= high; v += step)
-            {
-                g.DrawLine(line, plot.Left, Y(v), plot.Right, Y(v));
-                TextRenderer.DrawText(g, v + "°", small, new Rectangle(pad - Ui.S(6), (int)Y(v) - row / 2, Ui.S(36), row), Theme.Muted, Plain | TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            }
-        int minutes = new[] { 1, 2, 5, 10, 15, 30, 60, 120, 240 }.FirstOrDefault(m => end / 60 / m <= Math.Max(2, plot.Width / Ui.S(90)));
-        if (minutes == 0) minutes = 480;
-        for (int m = minutes; m * 60 <= end; m += minutes)
-        {
-            string t = m < 60 ? m + " min" : m % 60 == 0 ? m / 60 + " h" : m / 60 + " h " + m % 60;
-            int w = Ui.S(70), left = Math.Min((int)X(m * 60) - w / 2, plot.Right - w);
-            TextRenderer.DrawText(g, t, small, new Rectangle(left, plot.Bottom + Ui.S(6), w, row), Theme.Muted, Plain | TextFormatFlags.HorizontalCenter);
-        }
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        foreach (int i in have)
-        {
-            var part = new List<PointF>();
-            Action draw = delegate { if (part.Count > 1) using (var p = new Pen(Inks[i], Ui.S(2)) { LineJoin = LineJoin.Round }) g.DrawLines(p, part.ToArray()); part.Clear(); };
-            for (int k = 0; k < shown.Seconds.Count; k++)
-            {
-                float? v = shown.Average[k][Lines[i]];
-                if (v == null || (k > 0 && shown.Seconds[k] - shown.Seconds[k - 1] > 6 * Session.Step)) draw(); // a break in the readings is a break in the line
-                if (v != null) part.Add(new PointF(X(shown.Seconds[k]), Y(v.Value)));
-            }
-            draw();
-        }
-        g.SmoothingMode = SmoothingMode.Default;
-        if (mouse >= 0) DrawMoment(g, have, X, Y, small, row);
-    }
-
-    void DrawMoment(Graphics g, int[] have, Func<int, float> X, Func<float, float> Y, Font small, int row)
-    {
-        int k = 0;
-        for (int i = 1; i < shown.Seconds.Count; i++) if (Math.Abs(X(shown.Seconds[i]) - mouse) < Math.Abs(X(shown.Seconds[k]) - mouse)) k = i;
-        float x = X(shown.Seconds[k]);
-        float?[] r = shown.Average[k];
-        using (var p = new Pen(Theme.Muted)) g.DrawLine(p, x, plot.Top, x, plot.Bottom);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        int dot = Ui.S(4);
-        foreach (int i in have)
-            if (r[Lines[i]] != null)
-                using (var ring = new SolidBrush(Theme.Field))
-                using (var b = new SolidBrush(Inks[i]))
-                {
-                    g.FillEllipse(ring, x - dot - 2, Y(r[Lines[i]].Value) - dot - 2, 2 * dot + 4, 2 * dot + 4);
-                    g.FillEllipse(b, x - dot, Y(r[Lines[i]].Value) - dot, 2 * dot, 2 * dot);
-                }
-        var text = new List<string> { shown.Start.AddSeconds(shown.Seconds[k]).ToString("HH:mm") + ", after " + Session.Span(TimeSpan.FromSeconds(shown.Seconds[k])) };
-        text.AddRange(have.Where(i => r[Lines[i]] != null).Select(i => Names[i] + "  " + r[Lines[i]].Value.ToString("0") + "°"));
-        if (r[Session.GpuPower] != null) text.Add("GPU power  " + r[Session.GpuPower].Value.ToString("0") + " W");
-        if (r[Session.Pin] != null) text.Add("Highest pin  " + r[Session.Pin].Value.ToString("0.0") + " A");
-        int w = text.Max(t => TextRenderer.MeasureText(g, t, small, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width) + Ui.S(24), h = text.Count * row + Ui.S(14);
-        var box = new Rectangle((int)x + Ui.S(12), Math.Max(Ui.S(4), Math.Min(plot.Top, Height - h - Ui.S(4))), w, h);
-        if (box.Right > Width - Ui.S(6)) box.X = (int)x - Ui.S(12) - w;
-        using (var p = Theme.Round(box, Ui.S(6)))
-        {
-            using (var b = new SolidBrush(Theme.Side)) g.FillPath(b, p);
-            using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
-        }
-        g.SmoothingMode = SmoothingMode.Default;
-        for (int i = 0; i < text.Count; i++) TextRenderer.DrawText(g, text[i], small, new Rectangle(box.X + Ui.S(12), box.Y + Ui.S(7) + i * row, w, row), i == 0 ? Theme.Muted : Theme.Text, Plain);
     }
 }
 
@@ -369,6 +277,11 @@ partial class MainForm
     Label sessionNow, sessionText;
     Recorder recorder;
     Button recordButton;
+    ComboBox sessionGame, sessionChart;
+    Label sessionSum;
+    bool sessionsRead, sessionFilling;
+    List<Session> sessionAll = new List<Session>();
+    readonly Dictionary<string, KeyValuePair<string, Session>> sessionKept = new Dictionary<string, KeyValuePair<string, Session>>(); // by file, with its size and time
     static string SessionDir { get { return Path.Combine(UserDir, "sessions"); } }
 
     TabPage SessionsPage()
@@ -380,14 +293,27 @@ partial class MainForm
         sessionNow = Text_("");
         sessionNow.Tag = "accent";
         Add(g, sessionNow, false);
+        Label of = Text_("Game:"), see = Text_("Chart:");
+        of.Margin = see.Margin = new Padding(3, 11, 3, 3);
+        sessionGame = Pick("Which game to list", new object[] { AllGames }, 0, delegate { if (!sessionFilling) FillSessions(); });
+        sessionGame.Width = Ui.Z(250);
+        sessionChart = Pick("What the chart shows", SessionChart.Views.Select(x => (object)x.Name).ToArray(), 0, delegate(int i) { chart.Look(i); if (compareList.Visible) OneSession(); });
+        sessionChart.Width = Ui.Z(170);
+        sessionGame.Margin = sessionChart.Margin = new Padding(3, 8, 14, 3);
+        Add(g, Row(of, sessionGame, see, sessionChart), false);
+        sessionSum = Text_("");
+        sessionSum.Tag = "muted";
+        Add(g, sessionSum, false);
         sessions.View = View.Details;
         sessions.FullRowSelect = true;
         sessions.HideSelection = false;
         sessions.ShowItemToolTips = true;
-        sessions.Columns.Add("When", Ui.Z(150));
-        sessions.Columns.Add("Game", Ui.Z(240));
-        sessions.Columns.Add("Length", Ui.Z(110));
-        foreach (string s in new[] { "GPU max", "CPU max", "Water max", "Power max", "Pin max" }) sessions.Columns.Add(s, Ui.Z(126));
+        sessions.Columns.Add("When", Ui.Z(134));
+        sessions.Columns.Add("Game", Ui.Z(170));
+        sessions.Columns.Add("Length", Ui.Z(112));
+        sessions.Columns.Add("FPS", Ui.Z(58));
+        foreach (string s in new[] { "GPU max", "CPU max", "Water max", "Power max" }) sessions.Columns.Add(s, Ui.Z(s.Length > 8 ? 134 : 116));
+        sessions.Columns.Add("Your note", Ui.Z(120));
         sessions.SelectedIndexChanged += delegate { ShowSession(); };
         Add(g, sessions, true);
         g.RowStyles[g.RowCount - 1] = new RowStyle(SizeType.Percent, 45);
@@ -410,8 +336,7 @@ partial class MainForm
         sessionText = Text_("");
         Add(g, sessionText, false);
         recordButton = Btn("", delegate { SetRecording(!Prefs.On("record", true)); }, false);
-        Add(g, Row(Btn("Compare with the one before", ComparePair, true), recordButton, Btn("Save for Excel", SaveSession, false), Btn("Delete selected", DeleteSessions, false), Btn("Open folder", delegate { Directory.CreateDirectory(SessionDir); Open(SessionDir); }, false)), false);
-        ListSessions();
+        Add(g, Row(Btn("Compare with the one before", ComparePair, true), Btn("Add a note", NoteSession, false), recordButton, Btn("Save for Excel", SaveSession, false), Btn("Delete selected", DeleteSessions, false), Btn("Open folder", delegate { Directory.CreateDirectory(SessionDir); Open(SessionDir); }, false)), false);
         ShowRecording();
         FormClosed += delegate { try { recorder.Finish(); } catch (Exception) { } };
         return p;
@@ -436,7 +361,7 @@ partial class MainForm
         try { if (Logging) box.Add(LogRow.From(DateTime.Now, r, water, game)); }
         catch (Exception ex) { problemStatus.Text = "The readings log could not be saved: " + ex.Message; }
         if (!Prefs.On("record", true)) return;
-        try { if (recorder.Feed(DateTime.Now, r.GpuLoad, game, Session.Take(r, water))) ListSessions(); }
+        try { if (recorder.Feed(DateTime.Now, r.GpuLoad, game, Session.Take(r, water, game == null || stressOn ? null : Frames.Now()))) ListSessions(); }
         catch (Exception ex) { sessionNow.Text = "Could not save the recording: " + ex.Message; return; }
         ShowRecording();
     }
@@ -447,24 +372,55 @@ partial class MainForm
         recordButton.Text = "Recording: " + (on ? "On" : "Off");
         string s = !on ? "Recording is off." : recorder.Active ? "Recording now: " + recorder.Game + ", " + Session.Span(DateTime.Now - recorder.Start)
             : lastReadings != null && lastReadings.GpuLoad == null ? "This needs an NVIDIA graphics card for now."
-            : "Keep the app open, minimized is fine. It starts by itself when a game does." + (Sys.IsAdmin() ? "" : " Unlock on the Temps page to include CPU and water.");
+            : "Keep the app open, minimized is fine. It starts by itself when a game does." + (Sys.IsAdmin() ? "" : " Unlock on the Temps page to include FPS, CPU and water.");
         if (sessionNow.Text != s) sessionNow.Text = s;
     }
 
+    const string AllGames = "All games";
+    static string GameName(Session s) { return s.Game == "" ? "Other heavy work" : s.Game; }
+
+    // Only files that are new or changed are read again. Before the page was ever opened nothing is read at all.
     void ListSessions()
     {
-        var list = new List<Session>();
+        if (!sessionsRead) return;
+        sessionAll = new List<Session>();
+        var gone = new HashSet<string>(sessionKept.Keys);
         if (Directory.Exists(SessionDir))
-            foreach (string f in Directory.GetFiles(SessionDir, "*.txt"))
-                try { Session s = Session.Read(f); if (s != null) list.Add(s); } catch (Exception) { }
-        var picked = sessions.SelectedItems.Cast<SessionRow>().Select(x => x.Session.File).FirstOrDefault();
+            foreach (FileInfo f in new DirectoryInfo(SessionDir).GetFiles("*.txt"))
+                try
+                {
+                    string now = f.Length + " " + f.LastWriteTimeUtc.Ticks;
+                    KeyValuePair<string, Session> had;
+                    if (!sessionKept.TryGetValue(f.FullName, out had) || had.Key != now) sessionKept[f.FullName] = had = new KeyValuePair<string, Session>(now, Session.Read(f.FullName));
+                    gone.Remove(f.FullName);
+                    if (had.Value != null) sessionAll.Add(had.Value);
+                }
+                catch (Exception) { }
+        foreach (string f in gone) sessionKept.Remove(f);
+        sessionAll = sessionAll.OrderByDescending(x => x.Start).ToList();
+        sessionFilling = true;
+        string was = sessionGame.SelectedIndex > 0 ? (string)sessionGame.SelectedItem : AllGames;
+        string[] games = new[] { AllGames }.Concat(sessionAll.Select(GameName).Distinct()).ToArray();
+        if (!games.SequenceEqual(sessionGame.Items.Cast<string>())) { sessionGame.Items.Clear(); sessionGame.Items.AddRange(games); }
+        sessionGame.SelectedIndex = Math.Max(0, Array.IndexOf(games, was));
+        sessionFilling = false;
+        FillSessions();
+    }
+
+    void OpenSessions() { if (!sessionsRead) { sessionsRead = true; ListSessions(); } }
+
+    void FillSessions()
+    {
+        string game = sessionGame.SelectedIndex > 0 ? (string)sessionGame.SelectedItem : null;
+        Session[] list = sessionAll.Where(x => game == null || GameName(x) == game).ToArray();
+        string picked = sessions.SelectedItems.Cast<SessionRow>().Select(x => x.Session.File).FirstOrDefault();
         sessions.BeginUpdate();
         sessions.Items.Clear();
-        foreach (Session s in list.OrderByDescending(x => x.Start))
+        foreach (Session s in list)
         {
             bool running = recorder.Active && s.Start == recorder.Start;
-            Func<int, string, string, string> max = (what, format, unit) => s.Max(what) == null ? "-" : s.Max(what).Value.ToString(format) + unit;
-            var i = new SessionRow(new[] { s.Start.ToString("MMM d, HH:mm"), s.Game == "" ? "Other heavy work" : s.Game, Session.Span(s.Length), max(Session.Gpu, "0", "°"), max(Session.Cpu, "0", "°"), max(Session.Water, "0", "°"), max(Session.GpuPower, "0", " W"), max(Session.Pin, "0.0", " A") }) { Session = s };
+            Func<int, string> max = what => s.Max(what) == null ? "-" : s.Max(what).Value.ToString("0") + (what == Session.GpuPower ? " W" : "°");
+            var i = new SessionRow(new[] { s.Start.ToString("MMM d, HH:mm"), GameName(s), Session.Span(s.Length), s.Mean(Session.Fps) == null ? "-" : s.Mean(Session.Fps).Value.ToString("0"), max(Session.Gpu), max(Session.Cpu), max(Session.Water), max(Session.GpuPower), s.Note }) { Session = s, ToolTipText = s.Note };
             if (!s.Ended && !running) { i.Tag = "warn"; i.ToolTipText = "Cut off: the PC or the app stopped during this session."; }
             Theme.Paint(i);
             sessions.Items.Add(i);
@@ -472,8 +428,61 @@ partial class MainForm
         }
         sessions.EndUpdate();
         Theme.FillLast(sessions);
+        sessionSum.Text = Totals(list);
         if (sessions.SelectedItems.Count == 0 && sessions.Items.Count > 0) sessions.Items[0].Selected = true;
         ShowSession();
+    }
+
+    static string Totals(Session[] l)
+    {
+        if (l.Length == 0) return "Nothing recorded yet.";
+        var parts = new List<string> { l.Length == 1 ? "1 session" : l.Length + " sessions", Session.Span(TimeSpan.FromSeconds(l.Sum(s => s.Length.TotalSeconds))) + " in all" };
+        Action<int, string, string> add = delegate(int what, string name, string unit) { float? m = l.Max(s => s.Max(what)); if (m != null) parts.Add(name + " " + m.Value.ToString("0") + unit); };
+        add(Session.Gpu, "hottest GPU", "°");
+        add(Session.Cpu, "hottest CPU", "°");
+        int cut = l.Count(s => !s.Ended);
+        if (cut > 1) parts.Add(cut + " cut off");
+        return string.Join("  ·  ", parts);
+    }
+
+    // Goes from two sessions side by side back to the newest of them.
+    void OneSession()
+    {
+        foreach (ListViewItem i in sessions.SelectedItems.Cast<ListViewItem>().Skip(1).ToArray()) i.Selected = false;
+        ShowSession();
+    }
+
+    void NoteSession()
+    {
+        SessionRow[] pick = sessions.SelectedItems.Cast<SessionRow>().ToArray();
+        if (pick.Length != 1) throw new Exception("Select one session in the list first.");
+        string t = Dialog.AskText(this, "What was different this time? For example: new fan curve, undervolt on.", pick[0].Session.Note);
+        if (t != null) SaveNote(pick[0].Session, t);
+    }
+
+    // The last note in the file counts.
+    void SaveNote(Session s, string text)
+    {
+        text = Regex.Replace(text, "[;\\p{C}]", " ").Trim();
+        if (text.Length > 200) text = text.Substring(0, 200);
+        BlackBox.Append(s.File, "note;" + text + "\r\n");
+        ListSessions();
+    }
+
+    // One session in a line of words: averages, and how long something was too hot.
+    static string Words(Session s)
+    {
+        var parts = new List<string>();
+        Action<int, string, string, string> add = delegate(int what, string before, string unit, string after) { if (s.Mean(what) != null) parts.Add(before + s.Mean(what).Value.ToString("0") + unit + after); };
+        add(Session.Fps, "", " FPS", ""); add(Session.Low, "slowest 1% ", "", "");
+        add(Session.Gpu, "GPU ", "°", ""); add(Session.Cpu, "CPU ", "°", ""); add(Session.Water, "water ", "°", ""); add(Session.GpuPower, "GPU power ", " W", "");
+        string t = parts.Count == 0 ? "" : "On average: " + string.Join(", ", parts) + ".";
+        foreach (var x in new[] { new { W = Session.Gpu, N = "The GPU", L = GpuLimit }, new { W = Session.Memory, N = "The GPU memory", L = MemoryLimit }, new { W = Session.Cpu, N = "The CPU", L = CpuLimit }, new { W = Session.Water, N = "The water", L = WaterLimit } })
+        {
+            TimeSpan over = s.Over(x.W, x.L);
+            if (over.TotalSeconds > 0) t += " " + x.N + " was at " + x.L + "° or more for " + (over.TotalMinutes < 1 ? (int)over.TotalSeconds + " seconds" : Session.Span(over)) + ".";
+        }
+        return t;
     }
 
     // Selects the last time the same game was played too, which shows the two side by side.
@@ -533,11 +542,11 @@ partial class MainForm
         if (pair) { ShowPair(two[0].Session, two[1].Session); return; }
         SessionRow i = sessions.SelectedItems.Cast<SessionRow>().FirstOrDefault();
         chart.Set(i == null ? null : i.Session);
-        if (i == null) { sessionText.Text = sessions.Items.Count == 0 ? "No sessions yet. The first one shows up here two minutes into a game." : ""; return; }
+        if (i == null) { sessionText.Text = sessions.Items.Count == 0 && sessionsRead ? "No sessions yet. The first one shows up here two minutes into a game." : ""; return; }
         Session s = i.Session, before = sessions.Items.Cast<SessionRow>().Select(x => x.Session).FirstOrDefault(x => x.Start < s.Start && x.Game == s.Game && x.Game != "" && x.Length.TotalMinutes >= 10);
         string cut = (i.Tag as string) == "warn" ? "Cut off: the PC or the app stopped during this session. " : "";
         string same = before != null && s.Length.TotalMinutes >= 10 ? Session.Compare(s, before) : "Play the same game twice, 10 minutes or more, and this line compares the two.";
-        sessionText.Text = cut + same;
+        sessionText.Text = cut + Words(s) + (s.Note == "" ? "" : "\nYour note: " + s.Note) + "\n" + same;
     }
 
     void DeleteSessions()
@@ -555,7 +564,7 @@ partial class MainForm
         string folder = Path.Combine(dir, "recorder-" + DateTime.Now.Ticks);
         var r = new Recorder(folder);
         DateTime t = new DateTime(2026, 1, 2, 20, 0, 0);
-        Func<float, float?[]> v = gpu => new float?[] { null, gpu, 60, 31, null, 300, 7, 2800 };
+        Func<float, float?[]> v = gpu => new float?[] { null, gpu, 60, 31, null, 300, 7, 2800, 120, gpu, 97, 30 };
         Action<int, float, string, float> play = delegate(int seconds, float load, string game, float gpu) { for (int i = 0; i < seconds; i += 2) { t = t.AddSeconds(2); r.Feed(t, load, game, v(gpu)); } };
         Func<int> files = () => Directory.Exists(folder) ? Directory.GetFiles(folder).Length : 0;
         play(300, 5, null, 40);
@@ -569,6 +578,10 @@ partial class MainForm
         Session s = Session.Read(f);
         check("one session per game: " + s.Game + ", " + Session.Span(s.Length), s.Ended && files() == 1 && s.Game == "Game A" && Math.Abs(s.Length.TotalSeconds - 1220) < 40);
         check("highest and average", s.Max(Session.Gpu) == 70 && s.Mean(Session.Gpu) > 63 && s.Mean(Session.Gpu) < 66 && s.Max(Session.Cpu) == null);
+        check("FPS and load are kept, and for the slowest 1% the lowest counts", s.Mean(Session.Fps) == 120 && s.Max(Session.Low) == 45 && s.Max(Session.GpuLoad) == 97);
+        check("time above a limit", s.Over(Session.Gpu, 70).TotalMinutes > 9 && s.Over(Session.Gpu, 70).TotalMinutes < 11 && s.Over(Session.Gpu, 71).TotalSeconds == 0);
+        File.AppendAllText(f, "note;first\r\nnote;new fan curve\r\n");
+        check("the last note counts, and a file from before 2.5 still opens", Session.Read(f).Note == "new fan curve" && OldFile(folder));
         play(300, 95, "Game B", 60); t = t.AddHours(8); play(200, 95, "Game B", 60); r.Finish();
         check("sleep ends a session", files() == 3);
         var cooler = new Session { Start = t };
@@ -578,7 +591,7 @@ partial class MainForm
         string words = Session.Compare(cooler, hotter);
         check("sessions compared", words.Contains("GPU 4° cooler") && words.Contains("water about the same") && !words.Contains("CPU"));
         List<string[]> table = Session.Table(hotter, cooler);
-        check("comparison table: " + string.Join(" / ", table.Select(x => x[0] + " " + x[3])), table.Any(x => x[0] == "GPU temperature" && x[1].StartsWith("65°") && x[2].StartsWith("61°") && x[3] == "4° cooler") && table.Any(x => x[0] == "Water" && x[3] == "About the same") && !table.Any(x => x[0].StartsWith("CPU")));
+        check("comparison table: " + string.Join(" / ", table.Select(x => x[0] + " " + x[3])), table.Any(x => x[0] == "GPU temperature" && x[1].StartsWith("65°") && x[2].StartsWith("61°") && x[3] == "4° cooler") && table.Any(x => x[0] == "Water" && x[3] == "About the same") && !table.Any(x => x[0] == "CPU temperature"));
         Directory.CreateDirectory(UserDir);
         File.WriteAllLines(Path.Combine(UserDir, "history.txt"), new[] { "2026-01-01 10:00  First check: x", "2026-01-02 10:00  before", "2026-01-03 10:00  Graphics card set to y", "2026-01-05 10:00  after" });
         check("changes between two sessions found", string.Join("|", ChangesBetween(new DateTime(2026, 1, 2, 20, 0, 0), new DateTime(2026, 1, 4))) == "Graphics card set to y");
@@ -586,6 +599,37 @@ partial class MainForm
         File.WriteAllText(Path.Combine(folder, "x.txt"), "something else");
         check("other files are ignored", Session.Read(Path.Combine(folder, "x.txt")) == null);
         check("game names tidied", Foreground.Clean("Path of Exile 2;\n", "x") == "Path of Exile 2" && Foreground.Clean("", "game") == "game");
+    }
+
+    static bool OldFile(string folder)
+    {
+        string f = Path.Combine(folder, "old.tmp");
+        File.WriteAllText(f, "start;2026-01-01T20:00:00\r\n0;46.2;53.4;53;27;58;203;2.77;2866;46.5;54;54;27;62;204;2.78;2872\r\nend\r\n");
+        Session s = Session.Read(f);
+        File.Delete(f);
+        return s != null && s.Ended && s.Max(Session.Gpu) == 54 && s.Max(Session.Speed) == 2872 && s.Max(Session.Fps) == null;
+    }
+
+    void TestSessionPage(string dir, Action<string, bool> check)
+    {
+        check("games to pick from: " + sessionSum.Text, sessionGame.Items.Count == 3 && sessionSum.Text.StartsWith("4 sessions"));
+        sessionGame.SelectedItem = "Another Game";
+        check("one game only", sessions.Items.Count == 1 && sessionSum.Text.StartsWith("1 session "));
+        sessionGame.SelectedIndex = 0;
+        for (int i = 0; i < SessionChart.Views.Length; i++) { sessionChart.SelectedIndex = i; Shot(this, Path.Combine(dir, "chart" + i + ".png")); }
+        sessionChart.SelectedIndex = 1;
+        chart.Refresh();
+        int drawn = chart.Drawn;
+        for (int x = 100; x < chart.Width - 50; x += 7) { chart.Point_(x); chart.Update(); }
+        check("following the mouse does not draw the lines again", chart.Drawn == drawn);
+        Shot(this, Path.Combine(dir, "sessions-fps.png"));
+        Session s = ((SessionRow)sessions.Items[1]).Session;
+        SaveNote(s, "new fan;\r\ncurve");
+        check("a note is kept and shown", sessions.Items.Cast<SessionRow>().First(r => r.Session.File == s.File).SubItems[8].Text.StartsWith("new fan") && sessions.Items.Count == 4);
+        var w = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) ListSessions();
+        check("listing again takes " + w.ElapsedMilliseconds / 20 + " ms", w.ElapsedMilliseconds < 20 * 60);
+        sessionChart.SelectedIndex = 0;
+        sessions.SelectedItems.Clear(); sessions.Items[0].Selected = true;
     }
 
     // Made-up sessions for the test pictures only.
@@ -599,8 +643,8 @@ partial class MainForm
             for (int i = 0; i < 700 - 90 * n; i++)
             {
                 float warm = 1 - (float)Math.Exp(-i / 60.0), wave = (float)Math.Sin(i / 23.0);
-                var a = new float?[] { 55 + 14 * warm + 3 * wave, 42 + 20 * warm + 2 * n + wave, 60, 28 + 8 * warm, 80, 300 + 10 * wave, 7.4f, 2800 };
-                l.Add(Session.Line(i * 10, a, a.Select(x => x + 1).ToArray()));
+                var a = new float?[] { 55 + 14 * warm + 3 * wave, 42 + 20 * warm + 2 * n + wave, 60, 28 + 8 * warm, 80, 300 + 10 * wave, 7.4f, 2800 + 15 * wave, 130 + 12 * wave - 3 * n, 92 + 8 * wave, 97 + wave, 35 + 6 * wave };
+                l.Add(Session.Line(i * 10, a, a.Select((x, k) => k == Session.Low ? x - 9 : x + 1).ToArray()));
             }
             if (n != 3) l.Add("end");
             File.WriteAllLines(Path.Combine(SessionDir, "sample" + n + ".txt"), l);

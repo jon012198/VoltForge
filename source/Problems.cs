@@ -626,7 +626,7 @@ partial class MainForm
         var s = new Session { Start = rows[0].Time, Game = "before the problem" };
         foreach (LogRow r in rows)
         {
-            float?[] v = r.Values, a = { v[LogRow.Cpu], v[LogRow.Gpu], v[LogRow.Memory], v[LogRow.Water], v[LogRow.CpuPower], v[LogRow.GpuPower], v[LogRow.PinHigh], v[LogRow.Speed] };
+            float?[] v = r.Values, a = { v[LogRow.Cpu], v[LogRow.Gpu], v[LogRow.Memory], v[LogRow.Water], v[LogRow.CpuPower], v[LogRow.GpuPower], v[LogRow.PinHigh], v[LogRow.Speed], null, null, v[LogRow.GpuLoad], v[LogRow.CpuLoad] };
             s.Seconds.Add((int)(r.Time - s.Start).TotalSeconds);
             s.Average.Add(a);
             s.Highest.Add(a);

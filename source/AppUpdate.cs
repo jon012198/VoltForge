@@ -165,6 +165,11 @@ static class AppUpdate
     {
         try
         {
+            File.Delete(Path.Combine(folder, "source", "Phone.cs")); // went away in 2.5, and an update only adds and replaces
+        }
+        catch (Exception) { }
+        try
+        {
             foreach (string d in new[] { folder, Path.Combine(folder, "source"), Path.Combine(folder, "licenses") })
                 if (Directory.Exists(d))
                     foreach (string f in Directory.GetFiles(d, "*" + OldEnd + "*"))

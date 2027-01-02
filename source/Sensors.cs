@@ -466,6 +466,7 @@ partial class MainForm
         tempsNote = Text_("Reading sensors...");
         tempsNote.Tag = "accent";
         Add(g, tempsNote, false);
+        TempsShowRow(g);
         temps.View = View.Details;
         temps.FullRowSelect = true;
         temps.BorderStyle = BorderStyle.FixedSingle;
@@ -498,7 +499,7 @@ partial class MainForm
         };
         Label pick = Text_("Water sensor:");
         pick.Margin = new Padding(3, 11, 3, 3);
-        FlowLayoutPanel bottom = Row(pick, waterPick, Btn("Choose readings", delegate { OpenLooks(RowsGroup); }, false), Btn("Reset lowest/highest", delegate { foreach (Row_ r in rows) ResetRow(r); Array.Clear(tempsPins.High, 0, 6); }, false));
+        FlowLayoutPanel bottom = Row(pick, waterPick, Btn("Reset lowest/highest", delegate { foreach (Row_ r in rows) ResetRow(r); Array.Clear(tempsPins.High, 0, 6); }, false));
         SetupAlerts();
         bottom.Controls.Add(alertButton);
         if (!Sys.IsAdmin()) bottom.Controls.Add(Btn("Unlock CPU and water", delegate { Unlock("--temps"); }, true));
@@ -545,10 +546,10 @@ partial class MainForm
     async void UpdateTemps()
     {
         // Hidden, with alerts off and Temps never opened, nobody needs the readings.
-        if (tempsBusy || (hub != null && !fansOn && !stressOn && trialNow == null && tuneStop == null && phone == null && !OverlayOn && !tempsOpened && !alerts && !Prefs.On("record", true) && !Logging && (!Visible || WindowState == FormWindowState.Minimized))) return;
+        if (tempsBusy || (hub != null && !fansOn && !stressOn && trialNow == null && tuneStop == null && !OverlayOn && !tempsOpened && !alerts && !Prefs.On("record", true) && !Logging && (!Visible || WindowState == FormWindowState.Minimized))) return;
         tempsBusy = true;
         tempsAsked = DateTime.Now;
-        tempsTimer.Interval = Pace(Prefs.Number("pace", 1500, Paces), fansOn || stressOn, tempsOpened || inGame || trialNow != null || phone != null);
+        tempsTimer.Interval = Pace(Prefs.Number("pace", 1500, Paces), fansOn || stressOn, tempsOpened || inGame || trialNow != null);
         try
         {
             Readings r = await Task.Run(delegate
@@ -611,10 +612,9 @@ partial class MainForm
         FanTick(r); // first, so nothing that fails below can hold up the fans
         StressTick(r, water);
         TuneTick(r);
-        if (phone != null) phone.Data = PhoneData(r);
         Record(r, water);
         if (tray != null && tray.Visible) tray.Text = App.Name + (r.GpuTemp == null ? "" : "\nGPU " + Degrees(r.GpuTemp)) + (r.CpuTemp == null ? "" : "   CPU " + Degrees(r.CpuTemp)) + (water == null ? "" : "   Water " + Degrees(water));
-        tempsPins.Visible = r.HasPins;
+        tempsPins.Visible = r.HasPins && InTemps(Cable);
         if (r.HasPins) tempsPins.Set(r.Pins);
         if (r.HasPins && tempsPins.Now == State.Hot) hot.Insert(0, "GPU power cable");
         Alert(hot.Concat(r.Pins != null && tempsPins.Now == State.Warm && tempsPins.Word.StartsWith("Uneven") ? new[] { "Uneven GPU power cable" } : new string[0]).ToList());

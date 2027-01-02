@@ -57,6 +57,7 @@ partial class MainForm
 
     void SetLook(string id, bool on)
     {
+        if (id.StartsWith("row:") && TempsView != 0) { Prefs.Set("temps-view", "0"); if (Shows(id) == on) ApplyLooks(); } // so the choice can be seen
         if (Shows(id) == on) return;
         HashSet<string> f = Flipped();
         if (!f.Remove(id)) f.Add(id);
@@ -130,8 +131,8 @@ partial class MainForm
     {
         int[] simpleAway = { 2, 3, 4, 7, 8, 11 };
         string[] what = { "", "Temperatures, power and speeds", "Cool and quiet, everyday or fastest", "Run the CPU cooler with less voltage", "Which device starts first", "Newer BIOS versions and help to install them",
-            "Broken devices, old drivers and a safety copy", "Copies of your BIOS settings, and your notes", "Undervolt and overclock the graphics card", "Newer drivers from the makers", "Every game recorded: temperatures and power",
-            "Programs that start with Windows", "Drive health, cleanup and what takes up space", "", "Crashes and errors, and what happened just before", "NVIDIA driver settings for each game", "Fan speeds and curves", "", "Finds out if the CPU, memory and graphics card are stable", "Measure a game before and after a change", "FPS and temperatures on top of your game, or on your phone" };
+            "Broken devices, old drivers and a safety copy", "Copies of your BIOS settings, and your notes", "Undervolt and overclock the graphics card", "Newer drivers from the makers", "Every game recorded: FPS, temperatures and power",
+            "Programs that start with Windows", "Drive health, cleanup and what takes up space", "", "Crashes and errors, and what happened just before", "NVIDIA driver settings for each game", "Fan speeds and curves", "", "Finds out if the CPU, memory and graphics card are stable", "Measure a game before and after a change", "FPS and temperatures on top of your game" };
         foreach (NavButton b in nav)
         {
             int i = int.Parse(b.Name);
@@ -242,6 +243,7 @@ partial class MainForm
 
     void UseView(string kind)
     {
+        if (TempsView != 0) Prefs.Set("temps-view", "0");
         SaveFlipped(Flipped().Where(x => x.StartsWith("alert:")).Concat(kind == "usual" ? new string[0]
             : looks.Where(x => x.Group != AlertGroup && x.Usual != (kind == "all" || (x.Usual && x.Simple))).Select(x => x.Id)).ToArray());
         ApplyLooks();
@@ -265,8 +267,9 @@ partial class MainForm
         }
         foreach (TabSet t in tabSets) ShowTab(t, off);
         ApplyDeep();
-        ShowTiles(on["tile:cpu"], on["tile:gpu"], on["tile:water"]);
-        ListViewItem[] want = rows.Where(r => on["row:" + r.Name]).Select(r => r.Item).ToArray();
+        HashSet<string> only = TempsSet();
+        ShowTiles(on["tile:cpu"] && InTemps("CPU temperature"), on["tile:gpu"] && InTemps("GPU temperature"), on["tile:water"] && InTemps("Water"));
+        ListViewItem[] want = rows.Where(r => only == null ? on["row:" + r.Name] : only.Contains(r.Name)).Select(r => r.Item).ToArray();
         if (!want.SequenceEqual(temps.Items.Cast<ListViewItem>()))
         {
             temps.BeginUpdate();
@@ -276,6 +279,7 @@ partial class MainForm
             temps.EndUpdate();
             Theme.FillLast(temps);
         }
+        ShowTempsPick();
         if (lastReadings != null) ShowStrip(lastReadings, Board(lastReadings, waterKey));
         fitMenu();
     }

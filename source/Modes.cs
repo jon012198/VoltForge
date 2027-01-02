@@ -427,7 +427,7 @@ partial class MainForm
         Add(g, Row(t, graphPick, span, Btn("Save readings for Excel", SaveReadings, false)), false);
         tempsDeep = new Control[] { graph, span.Parent };
         temps.HideSelection = false;
-        temps.MultiSelect = false;
+        temps.MultiSelect = true;
         temps.SelectedIndexChanged += delegate { ShowGraph(); };
     }
 
@@ -475,8 +475,8 @@ partial class MainForm
 
     static string SessionCsv(Session s)
     {
-        string[] names = { "CPU °C", "GPU °C", "GPU memory °C", "Water °C", "CPU W", "GPU W", "Highest pin A", "GPU MHz" };
-        var b = new StringBuilder("Time," + string.Join(",", names) + "," + string.Join(",", names.Select(n => "Highest " + n)) + "\r\n");
+        string[] names = { "CPU °C", "GPU °C", "GPU memory °C", "Water °C", "CPU W", "GPU W", "Highest pin A", "GPU MHz", "FPS", "Slowest 1% FPS", "GPU load %", "CPU load %" };
+        var b = new StringBuilder("Time," + string.Join(",", names) + "," + string.Join(",", names.Select(n => (n.StartsWith("Slowest") ? "Lowest " : "Highest ") + n)) + "\r\n");
         for (int i = 0; i < s.Seconds.Count; i++)
             b.Append(s.Start.AddSeconds(s.Seconds[i]).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "," + string.Join(",", s.Average[i].Concat(s.Highest[i]).Select(v => v == null ? "" : v.Value.ToString("0.##", CultureInfo.InvariantCulture))) + "\r\n");
         return b.ToString();
@@ -630,8 +630,8 @@ partial class MainForm
         check("the graph follows the selected reading", graph.Name_ == "GPU temperature" && graph.Data.Count > 100);
         string csv = ReadingsCsv(rows);
         check("readings as a table", csv.StartsWith("Time,") && csv.Split('\n')[0].Contains("GPU temperature °C") && csv.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).All(x => x.Split(',').Length == csv.Split('\n')[0].Split(',').Length));
-        var s = new Session { Start = new DateTime(2026, 1, 1, 20, 0, 0), Game = "x" }; s.Seconds.Add(0); s.Average.Add(new float?[] { 60, 61.5f, null, 30, 80, 300, 8, 2800 }); s.Highest.Add(new float?[8]);
-        check("a session as a table", SessionCsv(s).Split('\n')[1].StartsWith("2026-01-01 20:00:00,60,61.5,,30,80,300,8,2800,,"));
+        var s = new Session { Start = new DateTime(2026, 1, 1, 20, 0, 0), Game = "x" }; s.Seconds.Add(0); s.Average.Add(new float?[] { 60, 61.5f, null, 30, 80, 300, 8, 2800, 120, null, 97, 30 }); s.Highest.Add(new float?[Session.Count]);
+        check("a session as a table", SessionCsv(s).Split('\n')[1].StartsWith("2026-01-01 20:00:00,60,61.5,,30,80,300,8,2800,120,,97,30,,"));
         check("a level for each core: " + string.Join(" ", PickedCores()), PickedCores().SequenceEqual(new[] { -10, -10, -30, 0, -10, -10, -10, -10 }) && uvPicks[0].Items.Count == 21 && uvPicks[2].Items.Count == 22 && !uvSetEach.Enabled && CoreLevels(0).Min() == CpuLink.Deepest);
         FillOwn(new[] { 3, 40 }); check("own CPU values shown", ownBoost.Text == "Efficient" && ownEpp.Value == 40); FillOwn(new[] { 9, 400 }); check("odd CPU values do no harm", ownBoost.Text == "Efficient" && ownEpp.Value == 100);
         SetAllDeep(false);
