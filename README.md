@@ -2,7 +2,7 @@
 
 A friendly all-in-one app for tuning and watching a Windows gaming PC, in plain words.
 
-![Overlay page](docs/overlay-page.png)
+![Temps and power page](docs/temps-page.png)
 
 ## What it does
 
@@ -12,7 +12,11 @@ A friendly all-in-one app for tuning and watching a Windows gaming PC, in plain 
 - **Check**: stress tests that check every answer, and a before-and-after measurement with a clear verdict.
 - **Look after**: BIOS updates and profiles, drivers, startup apps, and drive health.
 
-![Before and after page](docs/before-after.png)
+![CPU tuning page](docs/cpu-tuning.png)
+
+![Overlay page](docs/overlay-page.png)
+
+![Before and after](docs/before-after.png)
 
 ## What works where
 
@@ -28,9 +32,11 @@ It was made on a Ryzen 7 9800X3D with an RTX 5080. It has also been tested on a 
 
 ## Get it
 
-Download `VoltForge.zip` from [Releases](https://github.com/jon012198/VoltForge/releases), unpack all of it into one folder and open `VoltForge.exe`. Nothing is installed.
+Download `VoltForge.zip` from [Releases](https://github.com/jon012198/VoltForge/releases), unpack all of it into one folder and open `VoltForge.exe`. Nothing is installed. The first time, a short tour shows you around and asks how the app should open: normally, or always as administrator.
 
-**Warning:** Windows Defender might flag VoltForge, but it should not. It flagged version 2.0 at first, and we believe that was a false alarm. Microsoft closed our report on 2.0 on December 26, 2026: their scanners find nothing in it, though they gave no formal verdict. Our own Defender scan of version 2.5 found no threats. If Defender does stop the app on your PC, do not turn Defender off for it. Please [tell us](https://github.com/jon012198/VoltForge/issues) instead.
+![The tour on the Fans page](docs/tour.png)
+
+**Warning:** Windows Defender might flag VoltForge, but it should not. It flagged version 2.0 at first, and we believe that was a false alarm. Microsoft closed our report on 2.0 on December 26, 2026: their scanners find nothing in it, though they gave no formal verdict. Our own Defender scan of version 2.6 found no threats. If Defender does stop the app on your PC, do not turn Defender off for it. Please [tell us](https://github.com/jon012198/VoltForge/issues) instead.
 
 The app is not signed, so Windows may warn that it does not know it. CPU readings and the undervolt also need the free [PawnIO](https://pawnio.eu) driver. The app offers to get it and asks first.
 

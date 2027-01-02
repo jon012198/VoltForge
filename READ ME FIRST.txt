@@ -19,16 +19,20 @@ CPU temperatures and the CPU undervolt also need the free PawnIO driver. If it i
 when you choose Unlock. It asks first, and needs the internet. You can also get it from https://pawnio.eu
 
 HANDY
-Easy and Advanced    At the top right of eleven pages. Easy shows what you need most, Advanced shows everything.
-                     Customize switches all pages at once.
-Tabs                 At the top of long pages. Ctrl+Page Down and Ctrl+Page Up go through them.
+Tour                 A new install shows you around and asks how the app should open: normally, or always as administrator.
+                     Later: Settings, About and updates, Show me around.
+Easy and Advanced    At the top right of Fans and GPU tuning. Easy shows what you need most, Advanced shows everything.
+Tabs                 At the top of most pages. Ctrl+Page Down and Ctrl+Page Up go through them.
+                     CPU tuning: modes and undervolt. GPU tuning: the card and game settings. Test and compare: stress test,
+                     before and after. BIOS: update, profile, boot order. Drivers: also updates. Settings: also Customize.
 Find                 The box above every page finds pages, buttons, settings and readings. Ctrl+F jumps to it.
-Customize            Hide the pages, parts, readings and alerts you do not use, or pick the simple view. Nothing is lost.
+Customize            A tab in Settings. Hide the pages, parts, readings and alerts you do not use, or pick the simple view.
+                     Nothing is lost.
 Colors               The button at the bottom left changes the colors. A- and A+ change the text size.
 Overview             Ignore hides an item under Worth fixing until it changes. Hide list folds the list away.
 Heat alerts          Keep the app open, minimized is fine, and it warns you. The limits are on the Settings page.
 Temps and power      Show only what you want: select readings, then Show only selected. Right-click hides one. Usual readings
-                     brings everything back.
+                     brings everything back. Double-click a reading for its graph.
 Game sessions        Records FPS, temperatures and power of every game by itself, and compares two. Save one for Excel.
                      NVIDIA cards only for now.
 Fans                 Easy: Quiet, Normal, Cool or Full speed, and Set up for me. Advanced: curves, reaction times, a boost
@@ -43,12 +47,12 @@ Problem log          Crashes and errors with the temperatures and card fans just
 Before and after     Measures a game, then again after you change one thing, and says what it did.
 Overlay              FPS, temperatures and more on top of your game, in a borderless window. FPS needs Unlock. Off until you
                      turn it on. Ctrl+Shift+F10 hides it and brings it back.
-Auto tune            On the CPU undervolt page. Finds a level for each core by itself. The PC may restart while it looks.
+Auto tune            A tab in CPU tuning. Finds a level for each core by itself. The PC may restart while it looks.
 Game settings        NVIDIA driver settings per game: what each does, when to change it, what it costs. NVIDIA cards only.
                      Every change can be undone. Leave the DLSS ones alone unless a game is stable.
 Startup apps         Turns programs that start with Windows off and on. Nothing is removed.
-Storage              Drive health, what takes up space, and a cleanup that asks before it deletes. Advanced shows every
-                     health value (SMART) with its ID and an explanation. SATA drives need Unlock for their health details.
+Storage              Drive health, what takes up space, and a cleanup that asks before it deletes. Drive health shows
+                     every value (SMART) with its ID and an explanation. SATA drives need Unlock for their health details.
 Drivers              Broken devices, old drivers, and a safety copy of all your drivers for when you reinstall Windows.
 Settings             Can keep the app running by the clock, start it with Windows, and back up your settings and notes.
 Version              Settings, About shows the version, what changed, and gets new ones from GitHub. It asks before a download.
@@ -56,7 +60,7 @@ Keys                 Ctrl+1 to Ctrl+0 open the pages, F5 checks again, Ctrl+C co
 
 BEFORE YOU TUNE
 The app was made on a Ryzen 7 9800X3D with an RTX 5080. It has also been tested on a real AM4 PC.
-On the CPU undervolt page, start with Read my CPU: it changes nothing. If it shows a value for your CPU, go on with -5 or -10.
+In CPU tuning, Undervolt, start with Read my CPU: it changes nothing. If it shows a value for your CPU, go on with -5 or -10.
 Save your work first. Restart (not Shut down) clears every CPU undervolt and GPU setting made here.
 On AM4, read the notes beside a BIOS before updating: some boards need an older update first.
 
