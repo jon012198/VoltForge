@@ -27,7 +27,9 @@ Customize            Hide the pages, parts, readings and alerts you do not use, 
 Colors               The button at the bottom left changes the colors. A- and A+ change the text size.
 Overview             Ignore hides an item under Worth fixing until it changes. Hide list folds the list away.
 Heat alerts          Keep the app open, minimized is fine, and it warns you. The limits are on the Settings page.
-Game sessions        Records temperatures and power of every game by itself, and compares two. Save one for Excel.
+Temps and power      Show only what you want: select readings, then Show only selected. Right-click hides one. Usual readings
+                     brings everything back.
+Game sessions        Records FPS, temperatures and power of every game by itself, and compares two. Save one for Excel.
                      NVIDIA cards only for now.
 Fans                 Easy: Quiet, Normal, Cool or Full speed, and Set up for me. Advanced: curves, reaction times, a boost
                      for one fan, and another mode while a game runs. Close FanControl first: only one program can run
@@ -39,8 +41,8 @@ Stress test          Works the CPU, memory, graphics card or graphics memory har
 Problem log          Crashes and errors with the temperatures and card fans just before. Works while the app is open.
                      Crash detective compares your crashes and shows what they share.
 Before and after     Measures a game, then again after you change one thing, and says what it did.
-Overlay and phone    FPS and temperatures in a corner of your game (borderless mode; FPS needs Unlock), or on your phone over
-                     your own Wi-Fi. Both are off until you turn them on.
+Overlay              FPS, temperatures and more on top of your game, in a borderless window. FPS needs Unlock. Off until you
+                     turn it on. Ctrl+Shift+F10 hides it and brings it back.
 Auto tune            On the CPU undervolt page. Finds a level for each core by itself. The PC may restart while it looks.
 Game settings        NVIDIA driver settings per game: what each does, when to change it, what it costs. NVIDIA cards only.
                      Every change can be undone. Leave the DLSS ones alone unless a game is stable.
